@@ -1,0 +1,16 @@
+{
+  "name": "kickoff-class",
+  "version": "1.0.0",
+  "description": "킥오프 교실 - 교실용 실시간 1:1 승부차기 게임",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  }
+}

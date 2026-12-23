@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>킥오프 교실</title>
+<meta name="claude:search" content="교실에서 팀 대항으로 하는 실시간 승부차기 웹게임. 교사가 서버를 만들면 학생이 서버 코드로 들어와 방을 만들고 라커룸에서 팀을 고릅니다. 레드와 블루 학생이 한 명씩 짝을 지어 한 쌍씩 차례로 1:1로 키커와 골키퍼를 한 번씩 맡고, 15초 안에 왼쪽·가운데·오른쪽을 고릅니다. 넣은 골을 팀별로 더해 승패를 가립니다. 관중석과 골대, 키커와 골키퍼 캐릭터가 그려진 경기 장면, 2연속 골과 선방으로 충전되는 필살 슛·필살 선방 연출, 관전하는 학생의 응원 버튼과 응원 뽑기, 잔잔한 배경음악과 골·선방 효과음, 학급 누적 순위표가 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f0e6,#0f1610);--ink:light-dark(#13201a,#eef3ea);--card:light-dark(#ffffff,#19241a);--line:light-dark(#d8d4c4,#2d3b2c);--mut:light-dark(#56635a,#a2b2a2);--grass:#2e8b45;--grass2:#287c3d;--red:#e0393e;--blue:#2a68dd;--gold:#ffc61a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 18px;font-weight:700;background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+input{font-size:18px;min-height:50px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px}
+.view{display:none}.view.on{display:block}
+.mut{color:var(--mut)}.small{font-size:13px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.netbar{position:fixed;left:0;right:0;top:0;z-index:50;background:#c0392b;color:#fff;font-weight:700;text-align:center;padding:8px 12px;font-size:14px}
+.snack{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);z-index:50;background:#13201a;color:#fff;font-weight:700;padding:10px 18px;border-radius:99px;transition:transform .3s,opacity .3s;max-width:92vw;opacity:0;pointer-events:none}
+.snack:empty{display:none}
+.snack.on{transform:translate(-50%,0);opacity:1}
+.rms{display:grid;gap:8px}.rm{display:flex;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px}
+.rm b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:20px}.rm span{flex:1}.rm em{font-style:normal;font-weight:900;color:var(--mut)}
+.team li.off{opacity:.45}
+</style></head><body>
+<div id="netBar" class="netbar" hidden></div><div id="snack" class="snack"></div>
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--ink);color:var(--bg)}
+header .disp{font-size:22px;flex:1;white-space:nowrap}
+@media(max-width:560px){header{flex-wrap:wrap;row-gap:6px}header .disp{font-size:18px}header .chip{order:3;max-width:none;flex:1 1 100%;text-align:center}}
+header .chip{font-size:13px;font-weight:700;background:color-mix(in srgb,var(--bg) 16%,transparent);padding:4px 10px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+header button{min-height:38px;padding:6px 14px;background:var(--gold);color:#13201a}
+header .snd{background:transparent;color:var(--bg);font-size:20px;padding:4px 8px;min-width:44px}
+</style>
+<header><span class="disp">⚽ 킥오프 교실</span><span class="chip" id="ctx" hidden></span><button id="sndBtn" class="snd" aria-label="소리 끄기">🔊</button><button id="homeBtn" hidden>처음으로</button></header>
+
+<style>
+.hero{background:repeating-linear-gradient(90deg,var(--grass) 0 70px,var(--grass2) 70px 140px);color:#fff;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;left:50%;top:50%;width:300px;height:300px;border:4px solid #ffffff66;border-radius:50%;transform:translate(-50%,-50%)}
+.hero::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:4px solid #ffffff66}
+.hero .wrap{position:relative;z-index:1;padding-block:56px 48px;text-align:center}
+.hero h1{font-size:clamp(40px,8vw,72px);text-shadow:0 4px 0 #0003}
+.hero p{font-size:18px;margin:12px auto 28px;max-width:34em}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;max-width:720px;margin:0 auto}
+.pick button{background:#fff;color:#13201a;border-radius:20px;padding:22px;text-align:left;box-shadow:0 6px 0 #0003;transition:transform .12s}
+.pick button:hover{transform:translateY(-3px)}
+.pick b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:30px;display:block}
+.pick span{font-weight:400;color:#46524a}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:6px}
+.rules .card h3{font-size:22px;margin-bottom:6px}
+.rules .card p{margin:0}
+.vs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--line)}
+.tag.r{background:var(--red);color:#fff}.tag.b{background:var(--blue);color:#fff}.tag.g{background:var(--gold);color:#13201a}
+</style>
+<section class="view on" id="v-home">
+  <div class="hero"><div class="wrap">
+    <h1>킥오프 교실</h1>
+    <p>한 쌍씩 차례로 펼치는 1:1 승부차기! 내가 넣은 골이 모여 팀의 승패가 갈리는 교실 축구 게임</p>
+    <div class="pick">
+      <button id="goTeacher"><b>교사용</b><span>서버를 만들고 학급 기록을 확인해요</span></button>
+      <button id="goStudent"><b>학생용</b><span>서버 코드로 입장해서 경기를 해요</span></button>
+    </div>
+  </div></div>
+  <div class="wrap">
+    <h2 style="font-size:32px;margin:8px 0 14px">경기 규칙</h2>
+    <div class="rules">
+      <div class="card"><h3>모두가 1:1</h3><div class="vs"><span class="tag r">레드 학생</span><span class="tag">vs</span><span class="tag b">블루 학생</span></div><p>경기가 시작되면 상대 팀 친구와 한 명씩 짝이 정해지고, 한 쌍씩 차례로 1:1 승부차기를 해요. 모두 함께 지켜봐요. 인원이 모자란 팀에는 컴퓨터가 들어가요.</p></div>
+      <div class="card"><h3>키커 한 번, 골키퍼 한 번</h3><p>15초 안에 왼쪽·가운데·오른쪽 중 하나를 골라요. 키커와 골키퍼가 같은 곳을 고르면 선방, 다르면 골!</p></div>
+      <div class="card"><h3>필살기</h3><p>우리 팀이 2번 연속 골을 넣으면 <b>필살 슛</b>(12가지 기술 중 골라 쓰기, 읽혀도 무조건 골), 2번 연속 막으면 <b>필살 선방</b>(12가지 기술 중 골라 쓰기, 틀려도 무조건 선방)을 쓸 수 있어요. 둘이 맞붙으면 방향으로 결정!</p></div>
+      <div class="card"><h3>📣 응원과 추천</h3><p>차례가 아닐 때는 응원 버튼을 마구 누르고, 우리 팀 키커나 골키퍼에게 방향을 추천해요. 응원 수와 추천은 차는 친구 화면 아래에 실시간으로 보여요. 내 응원 게이지가 가득 차면 한 사람당 경기마다 딱 한 번 뽑기! 필살 슛 15%, 필살 선방 15%, 꽝 70%예요. 당첨된 필살기는 내 차례에만 쓸 수 있어서, 내 차례 전에 뽑아야 해요.</p></div>
+      <div class="card"><h3>누적 득점으로 팀 승부</h3><p>모든 1:1에서 넣은 골을 팀별로 더해서, 골을 더 많이 넣은 팀이 이겨요.</p></div>
+    </div>
+    <p class="mut small" style="margin-top:16px">학생은 각자 기기로 들어와 같은 경기를 실시간으로 함께 봐요. 키커와 골키퍼가 모두 고르면 15초를 다 기다리지 않고 바로 차요.</p>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:start}
+.list{display:grid;gap:10px;margin-top:12px}
+.srv{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 16px;width:100%;color:var(--ink);text-align:left}
+.srv code{font-family:"Black Han Sans",sans-serif;font-size:22px;letter-spacing:.08em;color:var(--grass)}
+.field-lbl{display:block;font-weight:700;margin:12px 0 6px}
+.err{color:var(--red);font-weight:700;min-height:1.5em;margin:8px 0 0}
+</style>
+<section class="view" id="v-teacher"><div class="wrap">
+  <h2 style="font-size:40px;margin-bottom:18px">교사용</h2>
+  <div class="two">
+    <div class="card">
+      <h3 style="font-size:24px">새 서버 만들기</h3>
+      <p class="mut" style="margin:6px 0 0">한 번 만든 서버는 게임을 나가도 기록이 계속 쌓여요.</p>
+      <label class="field-lbl" for="srvName">학급 이름</label>
+      <input id="srvName" maxlength="20" placeholder="예: 5학년 2반">
+      <button id="mkSrv" style="margin-top:14px;width:100%">서버 만들기</button>
+    </div>
+    <div><h3 style="font-size:24px">내 서버</h3><div class="list" id="srvList"></div></div>
+  </div>
+</div></section>
+
+<style>
+.codebox{background:var(--grass);color:#fff;border-radius:20px;padding:22px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.codebox .big{font-family:"Black Han Sans",sans-serif;font-size:clamp(44px,10vw,80px);letter-spacing:.12em;line-height:1}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:18px}
+.rec h3{font-size:20px;margin-bottom:8px}
+.rec ol{margin:0;padding:0;list-style:none;counter-reset:r}
+.rec li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);counter-increment:r}
+.rec li::before{content:counter(r);font-weight:900;width:1.6em;color:var(--mut)}
+.rec li:first-child::before{color:var(--gold)}
+.rec li span{flex:1}
+.rec .top{font-family:"Black Han Sans",sans-serif;font-size:28px;color:var(--grass);margin-bottom:4px}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:20}
+.dlg.on{display:grid}
+.dlg .card{max-width:380px}
+</style>
+<section class="view" id="v-tserver"><div class="wrap">
+  <div class="codebox"><div><div style="font-weight:700;opacity:.85" id="tsName"></div><div class="big" id="tsCode"></div><div style="opacity:.85">학생들에게 이 서버 코드를 알려주세요</div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="tsStudent" style="background:#fff;color:#13201a">학생 화면으로 체험</button><button id="tsReset" style="background:#0003;color:#fff">기록 초기화</button></div></div>
+  <h3 style="font-size:24px;margin:20px 0 10px">지금 열린 방</h3><div class="rms" id="tsRooms"></div>
+  <h3 style="font-size:24px;margin:24px 0 0">학급 기록</h3>
+  <div class="recs" id="tsRecs"></div>
+</div></section>
+<div class="dlg" id="dlg"><div class="card"><h3 style="font-size:24px">기록을 초기화할까요?</h3><p>이 서버의 모든 학생 기록이 지워지고 되돌릴 수 없어요.</p><div style="display:flex;gap:10px"><button class="ghost" id="dlgNo" style="flex:1">취소</button><button id="dlgYes" style="flex:1;background:var(--red);color:#fff">초기화</button></div></div></div>
+
+<section class="view" id="v-sjoin"><div class="wrap" style="max-width:520px">
+  <h2 style="font-size:40px;margin-bottom:18px">학생 입장</h2>
+  <div class="card">
+    <label class="field-lbl" for="jCode" style="margin-top:0">서버 코드</label>
+    <input id="jCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700" placeholder="선생님이 알려준 코드">
+    <div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px">
+      <div><label class="field-lbl" for="jNum">내 번호</label><input id="jNum" type="number" inputmode="numeric" min="1" max="99" placeholder="7" style="text-align:center;font-weight:700"></div>
+      <div><label class="field-lbl" for="jName">내 이름</label><input id="jName" maxlength="8" placeholder="예: 김민지"></div>
+    </div>
+    <p class="mut small" style="margin:6px 0 0">내 번호는 경기에서 등번호로 쓰여요.</p>
+    <p class="err" id="jErr"></p>
+    <button id="jGo" style="width:100%">입장하기</button>
+    <p class="mut small" id="jHint" style="margin-bottom:0"></p>
+  </div>
+</div></section>
+
+<section class="view" id="v-slobby"><div class="wrap" style="max-width:720px">
+  <h2 style="font-size:40px">경기장 로비</h2>
+  <p class="mut" id="lbHello"></p>
+  <div class="two">
+    <div class="card"><h3 style="font-size:24px">방 만들기</h3><p class="mut">내가 방장이 되어 친구들에게 방 코드를 알려줘요.</p><button id="mkRoom" style="width:100%">새 방 만들기</button></div>
+    <div class="card"><h3 style="font-size:24px">방 코드로 입장</h3><input id="rCode" inputmode="numeric" maxlength="4" placeholder="4자리 숫자" style="margin:6px 0 10px;letter-spacing:.2em;font-weight:700"><button id="joinRoom" style="width:100%" class="ghost">입장하기</button><p class="err" id="rErr"></p></div>
+  </div>
+  <button class="ghost" id="lbRecs" style="margin-top:16px">우리 반 기록 보기</button>
+  <div class="recs" id="lbBoard" hidden></div>
+</div></section>
+
+<style>
+.lockhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.lockhead .rc{font-family:"Black Han Sans",sans-serif;font-size:44px;letter-spacing:.12em;line-height:1}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.team{border-radius:18px;padding:16px;color:#fff;min-height:240px}
+.team.R{background:var(--red)}.team.B{background:var(--blue)}
+.team h3{font-size:28px;display:flex;justify-content:space-between;align-items:center}
+.team ul{list-style:none;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.team li{background:#ffffff2b;border-radius:99px;padding:4px 12px;font-weight:700;font-size:15px}
+.team li.me{background:#fff;color:#13201a}
+.team li .no{display:inline-block;min-width:1.6em;margin-right:5px;padding:0 4px;border-radius:6px;background:#0003;text-align:center;font-size:12px}
+.team li.me .no{background:#13201a;color:#fff}
+.team button{width:100%;background:#fff;color:#13201a}
+.sets{display:flex;flex-wrap:wrap;gap:18px;margin:16px 0;align-items:center}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border-radius:0;background:transparent;color:var(--ink);min-width:52px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+</style>
+<section class="view" id="v-locker"><div class="wrap">
+  <div class="lockhead"><div><div class="mut" style="font-weight:700">라커룸 · 방 코드</div><div class="rc" id="lkCode"></div></div><div class="mut" id="lkCount"></div></div>
+  <div class="teams">
+    <div class="team R"><h3>레드 <span id="cntR"></span></h3><ul id="lsR"></ul><button data-team="R">레드 팀 선택</button></div>
+    <div class="team B"><h3>블루 <span id="cntB"></span></h3><ul id="lsB"></ul><button data-team="B">블루 팀 선택</button></div>
+  </div>
+  <div class="sets" id="lkSets">
+    <div><div style="font-weight:700;margin-bottom:6px">팀당 최대 인원</div><div class="seg" id="segSize"></div></div>
+    <div><div style="font-weight:700;margin-bottom:6px">반복 (모두 1:1 한 번씩 = 1바퀴)</div><div class="seg" id="segMin"></div></div>
+  </div>
+  <button id="lkStart" style="width:100%;min-height:58px;font-size:20px;background:var(--grass);color:#fff">경기 시작!</button>
+  <p class="mut small" id="lkWait" style="text-align:center;margin:10px 0 0"></p>
+  <p class="mut small" id="lkNote" style="text-align:center"></p>
+</div></section>
+
+<style>
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:920px){.mgrid{grid-template-columns:minmax(0,1fr) 360px;align-items:start}}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 16px;gap:10px;margin-bottom:12px}
+.score .t{font-family:"Black Han Sans",sans-serif;font-size:22px}
+.score .t.R{color:#ff7a7d}.score .t.B{color:#7fa7ff;text-align:right}
+.score .t small{display:block;font-family:"Noto Sans KR";font-size:12px;font-weight:700;opacity:.8;color:var(--bg)}
+.score .n{font-family:"Black Han Sans",sans-serif;font-size:42px;text-align:center;line-height:1}
+.score .clk{font-size:12px;text-align:center;opacity:.75;font-weight:700}
+.stage{position:relative;border-radius:18px;overflow:hidden;background:#0b1a2b;box-shadow:0 8px 0 #0002}
+#scene{display:block;width:100%;height:auto}
+.kitR{--kit:#e0393e;--kit2:#9c1a20;--kit3:#ff8a8d}.kitB{--kit:#2a68dd;--kit2:#163d8f;--kit3:#8fb2ff}
+.kt{fill:var(--kit)}.kd{fill:var(--kit2)}.kl{fill:var(--kit3)}.ksk{stroke:var(--kit);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sk{fill:#f1c29b}.sk2{fill:#d9a57c}.skl{stroke:#f1c29b;fill:none;stroke-linecap:round}
+.fan{transform-box:fill-box;transform-origin:center bottom}
+.cheer .fan.j{animation:hop .28s ease-in-out 6 alternate}
+@keyframes hop{to{transform:translateY(-7px)}}
+.pcd{position:absolute;right:12px;top:12px;z-index:5;min-width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#13201acc;color:#fff;font-family:"Black Han Sans",sans-serif;font-size:30px;border:3px solid #fff}
+.pcd:empty{display:none}.pcd.hot{background:var(--red)}
+.flash{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(.5) rotate(-6deg);font-family:"Black Han Sans",sans-serif;font-size:clamp(44px,10vw,96px);color:#fff;-webkit-text-stroke:3px #13201a;paint-order:stroke;text-shadow:0 6px 0 #13201a;opacity:0;transition:opacity .15s,transform .35s cubic-bezier(.2,1.6,.4,1);z-index:6;white-space:nowrap;pointer-events:none}
+.flash.on{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-6deg)}
+.flash.g{color:var(--gold)}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:#000b;z-index:10;text-align:center;color:#fff;padding:16px}
+.ov.on{display:grid}.ov .disp{font-size:clamp(30px,7vw,54px)}
+.ov .vsrow{display:flex;gap:14px;align-items:center;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.ov .vsrow span{padding:8px 18px;border-radius:12px;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,5vw,34px)}
+.vsi{position:absolute;inset:0;z-index:9;display:none;place-items:center;overflow:hidden;background:linear-gradient(100deg,#b8242aee 0 49.4%,#ffc61a 49.4% 50.6%,#1d4fb5ee 50.6%)}
+.vsi.on{display:grid}.vsi.out{opacity:0;transition:opacity .35s}
+.vsi::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,#ffffff10 0 18px,transparent 18px 36px)}
+.vsi .rd{position:absolute;top:9%;left:0;right:0;text-align:center;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,4.4vw,40px);color:#fff;text-shadow:0 3px 0 #0005;animation:rdIn .45s both}
+.vsi .mine{position:absolute;bottom:10%;left:0;right:0;margin:0 auto;width:max-content;background:var(--gold);color:#13201a;font-weight:900;padding:6px 16px;border-radius:99px;font-size:clamp(14px,2.4vw,18px);white-space:nowrap;animation:rdIn .4s .8s both}
+.vsi .row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;gap:1%}
+.vsi .pc{display:flex;align-items:center;gap:clamp(8px,2vw,16px);color:#fff;min-width:0}
+.vsi .pc.R{justify-self:end;text-align:right;animation:inL .55s cubic-bezier(.2,1.3,.4,1) .05s both}
+.vsi .pc.B{justify-self:start;animation:inR .55s cubic-bezier(.2,1.3,.4,1) .05s both}
+.vsi .no{flex:none;display:grid;place-items:center;width:clamp(58px,12vw,104px);aspect-ratio:1;border-radius:18px;background:#fff;font-family:"Black Han Sans",sans-serif;font-size:clamp(32px,7vw,62px);line-height:1;box-shadow:0 6px 0 #0004}
+.vsi .R .no{color:var(--red)}.vsi .B .no{color:var(--blue)}
+.vsi .nmv{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,5vw,46px);line-height:1.05;text-shadow:0 3px 0 #0005;overflow-wrap:anywhere}
+.vsi .nmv small{display:block;font-family:"Noto Sans KR";font-size:clamp(11px,1.8vw,15px);font-weight:700;opacity:.9;margin-bottom:4px}
+.vsi .vs{font-family:"Black Han Sans",sans-serif;font-size:clamp(48px,11vw,112px);color:#fff;-webkit-text-stroke:3px #13201a;paint-order:stroke;text-shadow:0 0 28px #ffc61a,0 6px 0 #13201a;animation:vsPop .5s cubic-bezier(.2,1.6,.4,1) .4s both;padding:0 2%}
+@keyframes inL{from{transform:translateX(-120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inR{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes vsPop{from{transform:scale(3) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-6deg);opacity:1}}
+@keyframes rdIn{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes shake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+.vsi.hit .row{animation:shake .35s .85s}
+.dm{position:absolute;inset:0;z-index:9;display:none;place-items:center;text-align:center;color:#fff;padding:16px;background:radial-gradient(circle at 50% 45%,#5a0d10 0,#140405 70%)}
+.dm.on{display:grid}
+.dm .dmT{font-family:"Black Han Sans",sans-serif;font-size:clamp(20px,4vw,34px);color:var(--gold);animation:rdIn .4s both}
+.dm .dmB{font-family:"Black Han Sans",sans-serif;font-size:clamp(56px,13vw,130px);line-height:1;color:#fff;-webkit-text-stroke:3px #ff3b3b;paint-order:stroke;text-shadow:0 0 34px #ff2a2a,0 6px 0 #000;animation:vsPop .6s cubic-bezier(.2,1.6,.4,1) .3s both,pulse2 1s 1s infinite alternate}
+.dm .dmS{font-weight:900;letter-spacing:.3em;font-size:clamp(12px,2vw,16px);color:#ff9a9a;margin-top:6px;animation:rdIn .4s .7s both}
+.dm p{max-width:28em;margin:14px auto 0;font-size:clamp(14px,2.2vw,17px);animation:rdIn .4s .9s both}
+@keyframes pulse2{to{text-shadow:0 0 60px #ff2a2a,0 6px 0 #000}}
+.vsi.death{background:linear-gradient(100deg,#4a0b0eee 0 49.4%,#ff3b3b 49.4% 50.6%,#0b1d4aee 50.6%)}
+.vsi.death .rd{color:#ffd23a}
+.pairs li.sep{display:block;text-align:center;font-weight:900;color:var(--red);padding:8px 0 2px}
+.aura{opacity:0;transition:opacity .3s}.aura.on{opacity:1;animation:flick .16s infinite alternate}
+@keyframes flick{to{opacity:.65}}
+#fxDark{transition:opacity .45s}
+.stage.shake{animation:shake .45s}
+.spcap{position:absolute;left:0;right:0;top:16%;z-index:7;text-align:center;pointer-events:none;opacity:0}
+.spcap.on{opacity:1;animation:capIn .5s cubic-bezier(.2,1.4,.4,1) both}
+.spcap small{display:inline-block;font-weight:900;font-size:clamp(13px,2.4vw,18px);color:#fff;background:#0009;padding:3px 14px;border-radius:99px;margin-bottom:6px}
+.spcap b{display:block;white-space:nowrap;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(26px,5.6vw,58px);line-height:1;-webkit-text-stroke:3px #2b0a00;paint-order:stroke;transform:skewX(-10deg)}
+.spcap.shot b{color:#bff6ff;-webkit-text-stroke-color:#06206e;text-shadow:0 0 26px #2f8bff,0 0 60px #6fe4ff,0 6px 0 #06206e}
+.spcap.fire b{color:#ffcf3a;-webkit-text-stroke-color:#5a1400;text-shadow:0 0 26px #ff5a1c,0 6px 0 #5a1400}
+.spcap.thunder b{color:#fff7a0;-webkit-text-stroke-color:#4a3a00;text-shadow:0 0 26px #ffd400,0 0 60px #fff,0 6px 0 #4a3a00}
+.spcap.wall b{color:#eee3cf;-webkit-text-stroke-color:#3d332a;text-shadow:0 0 18px #000,0 6px 0 #3d332a}
+.spcap.shield b{color:#dcff8f;-webkit-text-stroke-color:#1f4a00;text-shadow:0 0 26px #8dff2a,0 6px 0 #1f4a00}
+.cbar .ctl .mvs{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cbar .ctl .mvs button{min-height:54px;font-size:13px;word-break:keep-all;font-family:"Noto Sans KR";font-weight:900;padding:4px;border:3px solid #ffffff44;background:#ffffff12;color:#fff;line-height:1.2}
+.cbar .ctl .mvs button b{display:block;font-size:20px;font-weight:400}
+.cbar .ctl .mvs button.fire{border-color:#ff8a2a}.cbar .ctl .mvs button.dragon{border-color:#4fb6ff}.cbar .ctl .mvs button.thunder{border-color:#ffd400}
+.cbar .ctl .mvs button.wall{border-color:#b9a58c}.cbar .ctl .mvs button.shield{border-color:#9dff3a}.cbar .ctl .mvs button.gold{border-color:#ffe066}
+.cbar .ctl .mvs button.on{color:#13201a;animation:blink .6s infinite alternate}
+.cbar .ctl .mvs button.fire.on{background:linear-gradient(90deg,#ff5a1c,#ffc23a)}.cbar .ctl .mvs button.dragon.on{background:linear-gradient(90deg,#1e5bff,#6fe4ff)}.cbar .ctl .mvs button.thunder.on{background:linear-gradient(90deg,#ffd400,#fff7a0)}
+.cbar .ctl .mvs button.wall.on{background:linear-gradient(90deg,#8f8070,#d8c8b0)}.cbar .ctl .mvs button.shield.on{background:linear-gradient(90deg,#5fd400,#d8ff8a)}.cbar .ctl .mvs button.gold.on{background:linear-gradient(90deg,#ffd23a,#fff3a6)}
+.cbar .ctl .mvs button:disabled{opacity:.35}.cbar .ctl .mvs button.on:disabled{opacity:1}
+.cbar .ctl .mvt{grid-column:1/-1;text-align:center;font-size:13px;font-weight:700;opacity:.85}
+.cbar .ctl .mvs button.wave{border-color:#3aaeff}.cbar .ctl .mvs button.ice{border-color:#c4f1ff}.cbar .ctl .mvs button.portal{border-color:#9b5cff}.cbar .ctl .mvs button.meteor{border-color:#b9a6ff}.cbar .ctl .mvs button.inferno{border-color:#ff5a1c}
+.cbar .ctl .mvs button.vine{border-color:#62bd3c}.cbar .ctl .mvs button.golem{border-color:#5ff0d6}.cbar .ctl .mvs button.hands{border-color:#ffe066}.cbar .ctl .mvs button.mirror{border-color:#dbe8f1}.cbar .ctl .mvs button.circus{border-color:#ff5a8a}
+.cbar .ctl .mvs button.wave.on{background:linear-gradient(90deg,#1c74e0,#9fe6ff)}.cbar .ctl .mvs button.ice.on{background:linear-gradient(90deg,#8fd8ff,#ffffff)}.cbar .ctl .mvs button.portal.on{background:linear-gradient(90deg,#5b2cff,#d6b3ff)}.cbar .ctl .mvs button.meteor.on{background:linear-gradient(90deg,#3a1a8a,#dfe6ff);color:#fff}.cbar .ctl .mvs button.inferno.on{background:linear-gradient(90deg,#b81400,#ffc23a)}
+.cbar .ctl .mvs button.vine.on{background:linear-gradient(90deg,#2f7d1e,#a6ea6c)}.cbar .ctl .mvs button.golem.on{background:linear-gradient(90deg,#535b60,#7dfff0)}.cbar .ctl .mvs button.hands.on{background:linear-gradient(90deg,#ffb800,#fffbe6)}.cbar .ctl .mvs button.mirror.on{background:linear-gradient(90deg,#9cb2c3,#ffffff)}.cbar .ctl .mvs button.circus.on{background:linear-gradient(90deg,#e23b3b,#ffc61a)}
+.spcap.wave b{color:#c4f3ff;-webkit-text-stroke-color:#062a6b;text-shadow:0 0 26px #3aaeff,0 6px 0 #062a6b}
+.spcap.ice b{color:#ffffff;-webkit-text-stroke-color:#2a6b8f;text-shadow:0 0 26px #8fd8ff,0 0 60px #fff,0 6px 0 #2a6b8f}
+.spcap.portal b{color:#e2c6ff;-webkit-text-stroke-color:#1a0848;text-shadow:0 0 26px #8a3cff,0 6px 0 #1a0848}
+.spcap.meteor b{color:#ffffff;-webkit-text-stroke-color:#140a3a;text-shadow:0 0 26px #8a6cff,0 0 60px #c9d8ff,0 6px 0 #140a3a}
+.spcap.inferno b{color:#ffd23a;-webkit-text-stroke-color:#5a0a00;text-shadow:0 0 30px #ff3b1c,0 6px 0 #5a0a00}
+.spcap.vine b{color:#c8f59a;-webkit-text-stroke-color:#1f4d14;text-shadow:0 0 22px #62bd3c,0 6px 0 #1f4d14}
+.spcap.golem b{color:#d9fffa;-webkit-text-stroke-color:#2a3034;text-shadow:0 0 22px #5ff0d6,0 6px 0 #2a3034}
+.spcap.hands b{color:#fff3a6;-webkit-text-stroke-color:#5a4400;text-shadow:0 0 28px #ffe066,0 0 60px #fff,0 6px 0 #5a4400}
+.spcap.mirror b{color:#ffffff;-webkit-text-stroke-color:#3a4a58;text-shadow:0 0 22px #dbe8f1,0 6px 0 #3a4a58}
+.spcap.circus b{color:#ffc61a;-webkit-text-stroke-color:#6a0f2a;text-shadow:0 0 18px #ff5a8a,0 6px 0 #6a0f2a}
+.cbar .ctl .mvs button.spear{border-color:#bff4ff}.cbar .ctl .mvs button.tiger{border-color:#ff8a1c}.cbar .ctl .mvs button.pegasus{border-color:#6fd0ff}.cbar .ctl .mvs button.samba{border-color:#b6ff3a}
+.cbar .ctl .mvs button.crimson{border-color:#ff2a3a}.cbar .ctl .mvs button.hole{border-color:#7a3cff}.cbar .ctl .mvs button.knuckle{border-color:#ffc61a}.cbar .ctl .mvs button.aegis{border-color:#ff8ae0}
+.cbar .ctl .mvs button.spear.on{background:linear-gradient(90deg,#3f8fd0,#e9f3fa)}.cbar .ctl .mvs button.tiger.on{background:linear-gradient(90deg,#b84200,#ffd890)}.cbar .ctl .mvs button.pegasus.on{background:linear-gradient(90deg,#3aaeff,#e9fbff)}.cbar .ctl .mvs button.samba.on{background:linear-gradient(90deg,#b6ff3a,#ffe14a,#ff4fa3)}
+.cbar .ctl .mvs button.crimson.on{background:linear-gradient(90deg,#5a0008,#ff3a4a);color:#fff}.cbar .ctl .mvs button.hole.on{background:linear-gradient(90deg,#000,#7a3cff,#ffb14a);color:#fff}.cbar .ctl .mvs button.knuckle.on{background:linear-gradient(90deg,#b47a00,#fff2a8)}.cbar .ctl .mvs button.aegis.on{background:linear-gradient(90deg,#a24bff,#ff8ae0)}
+.spcap.spear b{color:#e9fbff;-webkit-text-stroke-color:#1d3a5a;text-shadow:0 0 24px #3fb8ff,0 6px 0 #1d3a5a}
+.spcap.tiger b{color:#ffc23a;-webkit-text-stroke-color:#3a1504;text-shadow:0 0 26px #ff8a1c,0 6px 0 #3a1504}
+.spcap.pegasus b{color:#ffffff;-webkit-text-stroke-color:#0a3a6b;text-shadow:0 0 28px #6fd0ff,0 0 60px #e9fbff,0 6px 0 #0a3a6b}
+.spcap.samba b{color:#d6ff7a;-webkit-text-stroke-color:#1f4a00;text-shadow:0 0 18px #b6ff3a,4px 0 0 #ff4fa3,0 6px 0 #1f4a00}
+.spcap.crimson b{color:#ffdede;-webkit-text-stroke-color:#5a0008;text-shadow:0 0 26px #ff2a3a,0 6px 0 #5a0008}
+.spcap.hole b{color:#e2c6ff;-webkit-text-stroke-color:#000;text-shadow:0 0 26px #7a3cff,0 0 40px #ffb14a,0 6px 0 #000}
+.spcap.knuckle b{color:#fff2a8;-webkit-text-stroke-color:#5a3c00;text-shadow:0 0 26px #ffc61a,0 6px 0 #5a3c00}
+.spcap.aegis b{color:#ffd2f6;-webkit-text-stroke-color:#3a0a5a;text-shadow:0 0 26px #ff5ac8,0 0 40px #a24bff,0 6px 0 #3a0a5a}
+.spcap.save b{color:#fff3a6;-webkit-text-stroke-color:#3a2a00;text-shadow:0 0 28px #ffe066,0 0 60px #fff,0 6px 0 #5a4400}
+@keyframes capIn{from{transform:translateX(-60%) scale(1.4);opacity:0}to{transform:none;opacity:1}}
+.score .gauge{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-family:"Noto Sans KR";font-size:12px;font-weight:700;color:var(--bg)}
+.score .B .gauge{justify-content:flex-end}
+.gauge span{opacity:.85;white-space:nowrap}
+.gauge span.rdy{opacity:1;background:var(--gold);color:#13201a;padding:1px 8px;border-radius:99px;animation:blink 1s infinite alternate}
+@keyframes blink{to{filter:brightness(1.25);box-shadow:0 0 12px var(--gold)}}
+.cbar .ctl .spb{grid-column:1/-1;min-height:52px;font-size:19px;border:3px solid #4fb6ff;background:linear-gradient(90deg,#1240ff44,#6fe4ff33);color:#fff}
+.cbar .ctl .spb.g{border-color:#ffe066;background:linear-gradient(90deg,#ffe06633,#fff3a633)}
+.cbar .ctl .spb.on{background:linear-gradient(90deg,#1e5bff,#6fe4ff);color:#04154a;box-shadow:0 0 22px #4fb6ff;animation:blink .6s infinite alternate}
+.cbar .ctl .spb.g.on{background:linear-gradient(90deg,#ffd23a,#fff3a6);color:#3a2a00;box-shadow:0 0 22px #ffe066}
+.cbar .ctl .spb:disabled{opacity:1}
+.ctl.watch em.sp{color:var(--gold);opacity:1}
+.cheer{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:10px;position:relative}
+.cheer .warmNote{display:none}.cheer.warm .warmNote{display:block;grid-column:1/-1;text-align:center;font-weight:900;color:#ffe066;font-size:14px}
+.cheer.warm .recb{display:none}
+.phase.warmup{background:linear-gradient(90deg,#ff5a8a,#ff9a3a)}
+#warmCap{position:absolute;left:0;right:0;top:38%;text-align:center;pointer-events:none;opacity:0;font-family:"Black Han Sans",sans-serif;color:#fff;font-size:clamp(30px,7vw,64px);-webkit-text-stroke:2px #6a0f2a;text-shadow:0 0 24px #ff5a8a,0 6px 0 #6a0f2a;z-index:6}
+#warmCap small{display:block;font-family:"Noto Sans KR";font-weight:900;font-size:clamp(13px,2.4vw,20px);-webkit-text-stroke:0;text-shadow:0 2px 6px #000;color:#ffe066}
+#warmCap.on{animation:warmIn 2.6s ease forwards}
+@keyframes warmIn{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.cheer #cheerBtn{min-height:64px;font-size:22px;font-family:"Black Han Sans",sans-serif;font-weight:400;background:linear-gradient(90deg,#ff5a8a,#ffc61a);color:#2b0a1a;border:0;box-shadow:0 5px 0 #a3324f;transition:transform .05s}
+.cheer #cheerBtn:active{transform:translateY(4px);box-shadow:0 1px 0 #a3324f}
+.cheer #cheerBtn small{display:block;font-family:"Noto Sans KR";font-size:11px;font-weight:700;opacity:.8}
+.cheer .cg{position:relative;height:30px;border-radius:99px;background:#ffffff1f;overflow:hidden}
+.cheer .cg i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#ff5a8a,#ffc61a);transition:width .15s}
+.cheer .cg span{position:relative;display:block;text-align:center;line-height:30px;font-weight:900;font-size:14px;color:#fff;text-shadow:0 1px 2px #000}
+.cheer #drawBtn{grid-column:1/-1;min-height:56px;font-size:22px;font-family:"Black Han Sans",sans-serif;font-weight:400;background:var(--gold);color:#13201a;animation:blink .5s infinite alternate}
+.pop{position:absolute;pointer-events:none;font-size:24px;animation:pop .7s ease-out forwards}
+@keyframes pop{to{transform:translateY(-60px) scale(1.4);opacity:0}}
+.gacha{position:absolute;inset:0;z-index:11;display:none;place-items:center;background:#0b0f2ae6;color:#fff;text-align:center;padding:16px}
+.gacha.on{display:grid}
+#gres{word-break:keep-all;font-size:clamp(18px,3.6vw,30px)!important;line-height:1.35}
+.gacha .gt{font-family:"Black Han Sans",sans-serif;font-size:clamp(28px,6vw,48px);color:var(--gold);margin-bottom:14px}
+.gcards{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.gcards div{width:clamp(90px,22vw,150px);aspect-ratio:3/4;border-radius:16px;background:#ffffff14;border:3px solid #ffffff33;display:grid;place-items:center;align-content:center;gap:6px;font-family:"Black Han Sans",sans-serif;font-size:clamp(16px,3vw,22px);transition:transform .08s}
+.gcards div b{font-size:clamp(34px,7vw,56px);font-weight:400}
+.gcards div.hi{background:var(--gold);color:#13201a;border-color:#fff;transform:scale(1.1);box-shadow:0 0 30px var(--gold)}
+.gres{min-height:1.4em;margin-top:16px;font-family:"Black Han Sans",sans-serif;font-size:clamp(24px,5vw,40px)}
+.toast{position:absolute;left:50%;top:12px;transform:translate(-50%,-140%);z-index:8;background:#13201aee;color:#fff;font-weight:900;padding:8px 16px;border-radius:99px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;transition:transform .3s;border:2px solid var(--gold)}
+.toast.on{transform:translate(-50%,0)}
+.hint{margin-top:10px;display:grid;gap:8px;background:#ffffff10;border:2px solid #ffffff26;border-radius:12px;padding:10px}
+.hint .hc{font-weight:900;text-align:center;font-size:15px}.hint .hc b{color:var(--gold);font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:24px;margin:0 2px}
+.hint .hrow{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;font-size:13px;font-weight:700}
+.hint .hrow span{position:relative;height:28px;border-radius:8px;background:#ffffff14;overflow:hidden}
+.hint .hrow i{position:absolute;inset:0 auto 0 0;width:0;background:#4fb6ff99;transition:width .25s}
+.hint .hrow span.top i{background:var(--gold)}.hint .hrow span.top em{color:#13201a}
+.hint .hrow em{position:relative;font-style:normal;display:block;text-align:center;line-height:28px}
+.recb{grid-column:1/-1;border-top:1px solid #ffffff26;padding-top:8px}
+.recb .rt{font-weight:900;font-size:14px;margin:0 0 6px;text-align:center}
+.rbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cbar .rbtns button{min-height:54px;background:#ffffff14;color:#fff;border:2px solid #ffffff3d;font-weight:900;padding:4px}
+.rbtns button small{display:block;font-size:12px;opacity:.85}
+.cbar .rbtns button.sel{background:#4fb6ff;color:#04154a;border-color:#4fb6ff}
+.side{display:grid;gap:12px}
+.phase{border-radius:16px;padding:16px;color:#fff;background:var(--ink)}
+.phase.R{background:var(--red)}.phase.B{background:var(--blue)}
+.phtop{display:flex;gap:12px;justify-content:space-between;align-items:center}
+.phase h3{font-size:24px}.phase p{margin:4px 0 0}
+.cd{font-family:"Black Han Sans",sans-serif;font-size:54px;line-height:1;min-width:1.2em;text-align:right}
+.tbar{height:10px;background:#ffffff44;border-radius:99px;overflow:hidden;margin-top:12px}
+.tbar i{display:block;height:100%;width:100%;background:var(--gold);transition:width .1s linear}
+#done{margin:8px 0 0;font-size:14px;font-weight:700}
+.cbar{background:#13201a;color:#fff;padding:12px 12px 14px}
+.cprompt{font-weight:900;font-size:17px;margin-bottom:10px;text-align:center}
+.cbar .ctl button{background:#ffffff14;color:#fff;border-color:#ffffff3d}
+.cbar .ctl button small{color:#ffffffaa}
+.cbar .ctl button:hover:not(:disabled):not(.sel):not(.spb){background:#ffffff26}
+.cbar .ctl button.sel{background:var(--gold);color:#13201a;border-color:var(--gold);opacity:1}
+.cbar .ctl button.sel small{color:#13201a}
+.ctl.watch{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center}
+.ctl.watch div{background:#ffffff12;border-radius:12px;padding:10px;font-weight:900;font-size:18px}
+.ctl.watch small,.ctl.watch em{display:block;font-size:12px;font-weight:700;font-style:normal;opacity:.75}
+.ctl.watch .vsw{background:none;font-family:"Black Han Sans",sans-serif}
+.pairs{max-height:380px;overflow:auto}
+.pairs em{font-style:normal;font-weight:900;font-size:12px;color:var(--mut);flex:none}
+.pairs li.now{outline:3px solid var(--gold);outline-offset:-3px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ctl button{min-height:84px;font-size:21px;font-family:"Black Han Sans",sans-serif;font-weight:400;background:var(--card);color:var(--ink);border:3px solid var(--line);padding:6px;line-height:1.2}
+.ctl button small{display:block;font-family:"Noto Sans KR";font-size:12px;font-weight:700;color:var(--mut);margin-top:4px}
+.ctl button.sel{background:var(--gold);color:#13201a;border-color:var(--gold)}
+.ctl button.sel small{color:#13201a}
+.ctl button.sel:disabled{opacity:1}
+.res{border-radius:16px;padding:14px 16px;background:var(--card);border:2px solid var(--line);min-height:84px}
+.res b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:26px;display:block}
+.pairs{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pairs li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:10px;font-size:14px}
+.pairs li.me{background:color-mix(in srgb,var(--gold) 35%,transparent);font-weight:700}
+.pairs .pn{display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap}
+.pairs .pn.B{justify-content:flex-end}
+.pairs .pn::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.pairs .pn.B::before{display:none}.pairs .pn.B::after{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.pairs b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:18px;min-width:3.2em;text-align:center}
+.pairs i{font-style:normal;font-size:12px;letter-spacing:-1px}
+</style>
+<section class="view" id="v-match"><div class="wrap">
+  <div class="mgrid">
+    <div>
+      <div class="score"><div class="t R">레드<small>팀 누적 득점</small><div class="gauge" id="gaR"></div></div><div><div class="n" id="scNum">0 : 0</div><div class="clk" id="scClk"></div></div><div class="t B">블루<small>팀 누적 득점</small><div class="gauge" id="gaB"></div></div></div>
+      <div class="stage">
+        <svg id="scene" viewBox="0 0 800 520" role="img" aria-label="승부차기 장면: 키커와 골키퍼가 마주한 골대">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#081320"/><stop offset="1" stop-color="#1b3148"/></linearGradient>
+            <radialGradient id="flood" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset=".25" stop-color="#fff4b8" stop-opacity=".35"/><stop offset="1" stop-color="#fff4b8" stop-opacity="0"/></radialGradient>
+            <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+            <pattern id="net" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 5L5 0L10 5L5 10Z" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/></pattern>
+            <radialGradient id="ballShade" cx=".38" cy=".32" r=".75"><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#25323a" stop-opacity=".55"/></radialGradient>
+            <clipPath id="ballClip"><circle r="14"/></clipPath>
+            <linearGradient id="post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#f1f1f1"/><stop offset="1" stop-color="#b9c2c7"/></linearGradient>
+          <radialGradient id="fire" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff7c2"/><stop offset=".3" stop-color="#ffc23a"/><stop offset=".65" stop-color="#ff5a1c" stop-opacity=".85"/><stop offset="1" stop-color="#ff2a00" stop-opacity="0"/></radialGradient>
+            <radialGradient id="aqua" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#9ff3ff"/><stop offset=".65" stop-color="#2f8bff" stop-opacity=".85"/><stop offset="1" stop-color="#1240ff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="dscale" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#b9f6ff"/><stop offset=".45" stop-color="#3f8cff"/><stop offset="1" stop-color="#0c2a8f"/></radialGradient>
+            <radialGradient id="elec" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#fff7a0"/><stop offset=".65" stop-color="#ffd400" stop-opacity=".8"/><stop offset="1" stop-color="#ffb800" stop-opacity="0"/></radialGradient>
+            <radialGradient id="limeG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f4ffe0"/><stop offset=".35" stop-color="#b6ff3a" stop-opacity=".9"/><stop offset=".7" stop-color="#5fd400" stop-opacity=".55"/><stop offset="1" stop-color="#3aa000" stop-opacity="0"/></radialGradient>
+            <linearGradient id="limeWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2ff9a" stop-opacity=".35"/><stop offset=".6" stop-color="#8dff2a" stop-opacity=".5"/><stop offset="1" stop-color="#49c800" stop-opacity=".78"/></linearGradient>
+            <linearGradient id="wallShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+            <pattern id="brick" width="48" height="24" patternUnits="userSpaceOnUse"><rect width="48" height="24" fill="#8f8070"/><rect x="2" y="2" width="20" height="8" fill="#a29280"/><rect x="26" y="14" width="18" height="8" fill="#7d6f60"/><path d="M0 0H48M0 12H48M0 24H48M12 0V12M36 0V12M0 12V24M24 12V24" stroke="#4e4236" stroke-width="2.5"/></pattern>
+            <linearGradient id="wv1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c74e0"/><stop offset="1" stop-color="#062a6b"/></linearGradient>
+            <linearGradient id="wv2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aaeff"/><stop offset="1" stop-color="#0b4fb0"/></linearGradient>
+            <linearGradient id="wv3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4f3ff"/><stop offset=".35" stop-color="#5fd0ff"/><stop offset="1" stop-color="#1677e0" stop-opacity=".6"/></linearGradient>
+            <radialGradient id="gWater" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#9fe6ff"/><stop offset=".7" stop-color="#3aa8ff" stop-opacity=".7"/><stop offset="1" stop-color="#1677e0" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gIce" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#e2f9ff"/><stop offset=".72" stop-color="#8fd8ff" stop-opacity=".7"/><stop offset="1" stop-color="#8fd8ff" stop-opacity="0"/></radialGradient>
+            <linearGradient id="iceShard" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c4f1ff"/><stop offset="1" stop-color="#5fb8e8"/></linearGradient>
+            <radialGradient id="gPortal" cx=".5" cy=".5" r=".5"><stop offset=".35" stop-color="#1a0848"/><stop offset=".55" stop-color="#3b1aa0"/><stop offset=".78" stop-color="#8a3cff" stop-opacity=".75"/><stop offset="1" stop-color="#b27bff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gVoid" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd6ff"/><stop offset=".35" stop-color="#b27bff"/><stop offset=".7" stop-color="#5b2cff" stop-opacity=".7"/><stop offset="1" stop-color="#3a12a8" stop-opacity="0"/></radialGradient>
+            <linearGradient id="space" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05021a"/><stop offset=".6" stop-color="#140a3a" stop-opacity=".85"/><stop offset="1" stop-color="#140a3a" stop-opacity=".2"/></linearGradient>
+            <radialGradient id="nebula" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9b4dff" stop-opacity=".55"/><stop offset="1" stop-color="#9b4dff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="nebula2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2fa8ff" stop-opacity=".45"/><stop offset="1" stop-color="#2fa8ff" stop-opacity="0"/></radialGradient>
+            <linearGradient id="mtail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#c9b8ff"/><stop offset="1" stop-color="#8a6cff" stop-opacity="0"/></linearGradient>
+            <radialGradient id="gMeteor" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#dfe6ff"/><stop offset=".7" stop-color="#8a6cff" stop-opacity=".7"/><stop offset="1" stop-color="#5b2cff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gTitan" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#fff6c0"/><stop offset=".3" stop-color="#ffc23a"/><stop offset=".65" stop-color="#ff5a1c"/><stop offset="1" stop-color="#b81400" stop-opacity=".9"/></radialGradient>
+            <linearGradient id="vineG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f7d1e"/><stop offset=".5" stop-color="#62bd3c"/><stop offset="1" stop-color="#2a6b17"/></linearGradient>
+            <linearGradient id="leafG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a6ea6c"/><stop offset="1" stop-color="#3c9a24"/></linearGradient>
+            <linearGradient id="stoneG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9b1b6"/><stop offset=".5" stop-color="#7a8389"/><stop offset="1" stop-color="#535b60"/></linearGradient>
+            <radialGradient id="gTeal" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7dfff0" stop-opacity=".9"/><stop offset=".6" stop-color="#2fd6b8" stop-opacity=".35"/><stop offset="1" stop-color="#2fd6b8" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gHand" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".55" stop-color="#ffe066" stop-opacity=".8"/><stop offset="1" stop-color="#ffb800" stop-opacity=".45"/></radialGradient>
+            <radialGradient id="gHandHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3a6" stop-opacity=".55"/><stop offset="1" stop-color="#ffb800" stop-opacity="0"/></radialGradient>
+            <linearGradient id="mirrorG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset=".3" stop-color="#b6c9d8"/><stop offset=".5" stop-color="#eaf5fc"/><stop offset=".72" stop-color="#9cb2c3"/><stop offset="1" stop-color="#dbe8f1"/></linearGradient>
+            <linearGradient id="frameG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".3" stop-color="#e2b23a"/><stop offset=".6" stop-color="#a8740f"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
+            <linearGradient id="spearShaft" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a6b7c"/><stop offset=".5" stop-color="#e9f3fa"/><stop offset="1" stop-color="#4a5a6a"/></linearGradient>
+            <linearGradient id="spearHead" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#bfe6ff"/><stop offset="1" stop-color="#3f8fd0"/></linearGradient>
+            <radialGradient id="gSpearAura" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#bff4ff" stop-opacity=".8"/><stop offset="1" stop-color="#3fb8ff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gTiger" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#ffd890"/><stop offset=".5" stop-color="#ff8a1c"/><stop offset="1" stop-color="#b84200"/></radialGradient>
+            <radialGradient id="gPeg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e9fbff" stop-opacity=".9"/><stop offset=".5" stop-color="#6fd0ff" stop-opacity=".45"/><stop offset="1" stop-color="#3aaeff" stop-opacity="0"/></radialGradient>
+            <linearGradient id="pegBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfeaff"/><stop offset="1" stop-color="#5fc3ff"/></linearGradient>
+            <linearGradient id="pegWing" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8fd8ff"/><stop offset=".6" stop-color="#e9fbff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+            <linearGradient id="pegPillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9fbff" stop-opacity=".9"/><stop offset="1" stop-color="#6fd0ff" stop-opacity="0"/></linearGradient>
+            <radialGradient id="limeGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#d6ff7a" stop-opacity=".8"/><stop offset="1" stop-color="#b6ff3a" stop-opacity="0"/></radialGradient>
+            <radialGradient id="pinkGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff9ad0" stop-opacity=".7"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></radialGradient>
+            <radialGradient id="gCrimson" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#ff3a4a" stop-opacity=".55"/><stop offset="1" stop-color="#5a0008" stop-opacity=".1"/></radialGradient>
+            <linearGradient id="knuckleG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#ffc61a"/><stop offset="1" stop-color="#b47a00"/></linearGradient>
+            <linearGradient id="aegisA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b6ff" stop-opacity=".9"/><stop offset=".55" stop-color="#a24bff" stop-opacity=".7"/><stop offset="1" stop-color="#ff5ac8" stop-opacity=".75"/></linearGradient>
+            <linearGradient id="aegisB" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc2ec" stop-opacity=".9"/><stop offset=".5" stop-color="#ff5ac8" stop-opacity=".7"/><stop offset="1" stop-color="#7a3cff" stop-opacity=".75"/></linearGradient>
+            <radialGradient id="gAegisHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff8ae0" stop-opacity=".6"/><stop offset="1" stop-color="#a24bff" stop-opacity="0"/></radialGradient>
+            <clipPath id="groundClip"><rect x="0" y="0" width="800" height="337"/></clipPath>
+            <radialGradient id="gold" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffe066" stop-opacity=".9"/><stop offset=".7" stop-color="#ffb800" stop-opacity=".5"/><stop offset="1" stop-color="#ffb800" stop-opacity="0"/></radialGradient>
+            <pattern id="hex" width="24" height="41.57" patternUnits="userSpaceOnUse"><path d="M12 0L24 6.93V20.78L12 27.71L0 20.78V6.93Z M12 27.71V41.57" fill="#ffd84d" fill-opacity=".16" stroke="#fff3a6" stroke-width="1.6"/></pattern>
+            <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <rect width="800" height="180" fill="url(#sky)"/>
+          <g id="crowd"></g>
+          <circle cx="70" cy="18" r="70" fill="url(#flood)"/><circle cx="730" cy="18" r="70" fill="url(#flood)"/>
+          <g id="ads"></g>
+          <g id="grass"></g>
+          <rect y="176" width="800" height="344" fill="url(#turf)"/>
+          <g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3">
+            <path d="M0 330H800"/>
+            <path d="M178 330L160 364H640L622 330"/>
+            <path d="M70 330L18 438H782L730 330"/>
+            <path d="M300 438Q400 470 500 438" stroke-opacity=".6"/>
+          </g>
+          <ellipse cx="400" cy="458" rx="7" ry="3" fill="#fff"/>
+          <!-- goal -->
+          <g id="goal">
+            <g id="netBack">
+              <path d="M244 205L262 222H538L556 205Z" fill="#0c2a17" fill-opacity=".55"/>
+              <path d="M262 222H538V318H262Z" fill="#0e3a1d" fill-opacity=".6"/>
+              <path d="M244 205L262 222V318L244 330Z" fill="#0c2a17" fill-opacity=".5"/>
+              <path d="M556 205L538 222V318L556 330Z" fill="#0c2a17" fill-opacity=".5"/>
+              <path d="M244 205L262 222H538L556 205Z M262 222H538V318H262Z M244 205L262 222V318L244 330Z M556 205L538 222V318L556 330Z" fill="url(#net)"/>
+              <path d="M262 222V318M538 222V318M262 318L244 330M538 318L556 330M262 222H538" stroke="#fff" stroke-opacity=".7" stroke-width="2" fill="none"/>
+            </g>
+          </g>
+          <rect id="fxDark" width="800" height="520" fill="#05080f" style="opacity:0"/>
+          <g id="fxSky"></g>
+          <g id="gk" class="kitB">
+            <ellipse id="gkAura" class="aura" cx="0" cy="-82" rx="66" ry="104" fill="url(#gold)"/>
+            <ellipse cx="0" cy="2" rx="30" ry="6" fill="#000" opacity=".25"/>
+            <ellipse cx="-13" cy="-3" rx="11" ry="5.5" fill="#15181b"/><ellipse cx="13" cy="-3" rx="11" ry="5.5" fill="#15181b"/>
+            <path d="M-20 -6h13" stroke="#ffc61a" stroke-width="2"/><path d="M7 -6h13" stroke="#ffc61a" stroke-width="2"/>
+            <rect x="-19" y="-34" width="12" height="29" rx="4" class="kd"/><rect x="7" y="-34" width="12" height="29" rx="4" class="kd"/>
+            <rect x="-19" y="-30" width="12" height="4" fill="#fff" opacity=".85"/><rect x="7" y="-30" width="12" height="4" fill="#fff" opacity=".85"/>
+            <rect x="-18" y="-50" width="10" height="18" rx="5" class="sk"/><rect x="8" y="-50" width="10" height="18" rx="5" class="sk"/>
+            <path d="M-23 -72H23L26 -48H4L0 -56L-4 -48H-26Z" fill="#1e2328"/>
+            <path d="M-25 -116Q0 -124 25 -116L28 -70Q0 -64 -28 -70Z" class="kt"/>
+            <path d="M-25 -116Q0 -124 25 -116L26 -104Q0 -110 -26 -104Z" class="kd"/>
+            <path d="M-27 -92L27 -100V-92L-27 -84Z" class="kl" opacity=".7"/>
+            <path d="M-27 -80L27 -88V-82L-27 -74Z" class="kl" opacity=".45"/>
+            <path d="M-8 -120L0 -110L8 -120" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+            <text id="gkNum" x="9" y="-84" font-family="Black Han Sans,sans-serif" font-size="13" fill="#fff" text-anchor="middle">1</text>
+            <g id="gkArmsN">
+              <path d="M-24 -112L-42 -96L-50 -78" class="ksk" stroke-width="10"/><path d="M24 -112L42 -96L50 -78" class="ksk" stroke-width="10"/>
+              <g fill="#c8f53a" stroke="#6f8f00" stroke-width="1.5"><rect x="-58" y="-82" width="16" height="17" rx="6"/><rect x="42" y="-82" width="16" height="17" rx="6"/></g>
+            </g>
+            <g id="gkArmsU" style="display:none">
+              <path d="M-24 -112L-38 -132L-46 -152" class="ksk" stroke-width="10"/><path d="M24 -112L38 -132L46 -152" class="ksk" stroke-width="10"/>
+              <g fill="#c8f53a" stroke="#6f8f00" stroke-width="1.5"><rect x="-55" y="-170" width="17" height="18" rx="6"/><rect x="38" y="-170" width="17" height="18" rx="6"/></g>
+            </g>
+            <rect x="-6" y="-130" width="12" height="12" class="sk2"/>
+            <circle cx="-16" cy="-140" r="4.5" class="sk2"/><circle cx="16" cy="-140" r="4.5" class="sk2"/>
+            <ellipse cx="0" cy="-141" rx="16" ry="17.5" class="sk"/>
+            <path id="gkHair" d="M-16.5 -143Q-18 -162 0 -162Q18 -162 16.5 -143Q13 -152 4 -152Q-2 -148 -10 -152Q-14 -150 -16.5 -143Z" fill="#2a1c12"/>
+            <path d="M-10 -147l6 -1M4 -148l6 1" stroke="#2a1c12" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="-6" cy="-141" rx="2.2" ry="2.8" fill="#1a1a1a"/><ellipse cx="6" cy="-141" rx="2.2" ry="2.8" fill="#1a1a1a"/>
+            <circle cx="-5.3" cy="-142" r=".8" fill="#fff"/><circle cx="6.7" cy="-142" r=".8" fill="#fff"/>
+            <path d="M-1 -136q1 2 2 0" stroke="#c48a63" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <path id="gkMouth" d="M-5 -131q5 3 10 0" stroke="#8a3b2a" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <circle cx="-11" cy="-134" r="3" fill="#ff8f8f" opacity=".35"/><circle cx="11" cy="-134" r="3" fill="#ff8f8f" opacity=".35"/>
+          </g>
+          <g id="gkTag"><rect x="-70" y="-15" width="140" height="26" rx="13" fill="#13201a" fill-opacity=".85"/><text id="gkTagT" y="3" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Noto Sans KR,sans-serif"></text></g>
+          <g id="fxGoal"></g>
+          <g id="fxShield" style="opacity:0"><rect id="fxShR" x="244" y="205" width="312" height="125" rx="6" fill="url(#hex)" stroke="#ffe680" stroke-width="5" filter="url(#glow)"/><rect id="fxShR2" x="244" y="205" width="312" height="125" rx="6" fill="#ffe680" fill-opacity=".14"/></g>
+          <ellipse id="bsh" cx="400" cy="468" rx="14" ry="4" fill="#000" opacity=".3"/>
+          <g id="fxBack"></g>
+          <g id="kk" class="kitR">
+            <ellipse id="kkAura" class="aura" cx="0" cy="-92" rx="60" ry="122" fill="url(#aqua)"/>
+            <ellipse cx="0" cy="2" rx="34" ry="7" fill="#000" opacity=".28"/>
+            <g>
+              <ellipse cx="-12" cy="-3" rx="11" ry="6" fill="#15181b"/><path d="M-20 -5h14" stroke="#fff" stroke-width="2"/>
+              <rect x="-18" y="-38" width="12" height="33" rx="4" class="kd"/><rect x="-18" y="-33" width="12" height="3" fill="#fff"/><rect x="-18" y="-27" width="12" height="3" fill="#fff"/>
+              <path d="M-18 -60H-6L-6 -38H-18Z" class="sk"/><path d="M-14 -58q-3 8 -1 16" stroke="#d9a57c" stroke-width="2" fill="none"/>
+            </g>
+            <g id="kleg">
+              <ellipse cx="12" cy="-3" rx="11" ry="6" fill="#15181b"/><path d="M4 -5h14" stroke="#fff" stroke-width="2"/>
+              <rect x="6" y="-38" width="12" height="33" rx="4" class="kd"/><rect x="6" y="-33" width="12" height="3" fill="#fff"/><rect x="6" y="-27" width="12" height="3" fill="#fff"/>
+              <path d="M6 -60H18L18 -38H6Z" class="sk"/><path d="M14 -58q3 8 1 16" stroke="#d9a57c" stroke-width="2" fill="none"/>
+            </g>
+            <path d="M-24 -84H24L27 -56H4L0 -62L-4 -56H-27Z" fill="#f5f5f2"/><path d="M-24 -84L-27 -56H-22L-20 -84Z M24 -84L27 -56H22L20 -84Z" class="kt"/>
+            <path d="M-38 -128L-26 -134L-22 -112L-36 -104Z" class="kt"/><path d="M38 -128L26 -134L22 -112L36 -104Z" class="kt"/>
+            <path d="M-37 -106L-40 -86" class="skl" stroke-width="8"/><path d="M37 -106L40 -86" class="skl" stroke-width="8"/>
+            <circle cx="-40" cy="-84" r="5" class="sk"/><circle cx="40" cy="-84" r="5" class="sk"/>
+            <path d="M-28 -136Q0 -144 28 -136L31 -82Q0 -76 -31 -82Z" class="kt"/>
+            <path d="M-28 -136Q0 -144 28 -136L29 -130Q0 -137 -29 -130Z" class="kd"/>
+            <path d="M-31 -86Q0 -80 31 -86L31 -82Q0 -76 -31 -82Z" class="kd"/>
+            <text id="kName" y="-118" text-anchor="middle" font-size="10" font-weight="900" fill="#fff" font-family="Noto Sans KR,sans-serif" letter-spacing="1"></text>
+            <text id="kNum" y="-88" text-anchor="middle" font-size="30" fill="#fff" font-family="Black Han Sans,sans-serif"></text>
+            <rect x="-6" y="-148" width="12" height="12" class="sk2"/>
+            <circle cx="-16" cy="-158" r="4.5" class="sk2"/><circle cx="16" cy="-158" r="4.5" class="sk2"/>
+            <ellipse cx="0" cy="-160" rx="16" ry="17.5" class="sk"/>
+            <path id="kHair" d="M-16.6 -158Q-18 -180 0 -180Q18 -180 16.6 -158Q16 -148 10 -145Q0 -143 -10 -145Q-16 -148 -16.6 -158Z" fill="#2a1c12"/>
+          </g>
+          <g id="fxTrail"></g>
+          <g id="dragon" style="opacity:0" filter="url(#glow)"><g id="dBody"></g>
+            <g id="dHead">
+              <path d="M-6 -20L-44 -40L-24 -16L-54 -20L-22 -6L-50 4L-20 6L-40 18L-8 10Z" fill="#8ff0ff" opacity=".9"/>
+              <path d="M14 -26C4 -46 -16 -56 -38 -54C-20 -48 -6 -40 2 -24Z" fill="#ffd84d" stroke="#a87a00" stroke-width="1.5"/>
+              <path d="M26 -27C22 -50 8 -64 -12 -70C0 -58 8 -46 12 -26Z" fill="#ffe680" stroke="#a87a00" stroke-width="1.5"/>
+              <path d="M-4 4C16 8 40 12 70 16C66 24 50 26 30 24C14 22 2 16 -4 12Z" fill="#1d4fd0" stroke="#08206e" stroke-width="2"/>
+              <path d="M16 0L72 -6L70 15L20 9Z" fill="#7a0d1f"/>
+              <path d="M28 -2l3 6l3 -6zM40 -3l3 6l3 -6zM52 -4l3 6l3 -6zM64 -5l3 6l3 -6zM34 12l3 -6l3 6zM46 13l3 -6l3 6zM58 14l3 -6l3 6z" fill="#fff"/>
+              <path d="M-8 -18C12 -32 44 -32 64 -20L82 -13C85 -9 82 -6 77 -6L44 -3L18 -1L-8 4Z" fill="url(#dscale)" stroke="#08206e" stroke-width="2"/>
+              <path d="M22 -24Q34 -32 48 -23" stroke="#08206e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <ellipse cx="35" cy="-17" rx="6.5" ry="4.5" fill="#ffe14d"/><ellipse cx="36" cy="-17" rx="1.7" ry="4" fill="#111"/>
+              <circle cx="74" cy="-13" r="1.8" fill="#08206e"/>
+              <path d="M76 -10C98 -16 104 -36 126 -32M72 14C94 22 102 42 124 38" stroke="#e6fdff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <path d="M18 22L8 40L26 26L22 44L36 25Z" fill="#8ff0ff"/>
+            </g>
+          </g>
+          <circle id="fxBA" r="34" fill="url(#aqua)" style="opacity:0"/>
+          <g id="ball">
+            <g clip-path="url(#ballClip)">
+              <circle r="14" fill="#fbfbfb"/>
+              <g id="bpat" fill="#1c2226">
+                <path d="M0 -5L4.8 -1.5L3 4H-3L-4.8 -1.5Z"/>
+                <path d="M0 -16L6 -13L4 -9H-4L-6 -13Z"/><path d="M14 -4L13 4L9 3L8 -3L12 -7Z"/><path d="M-14 -4L-13 4L-9 3L-8 -3L-12 -7Z"/>
+                <path d="M8 10L4 15L-4 15L-8 10L-4 8H4Z"/>
+              </g>
+              <circle r="14" fill="url(#ballShade)"/>
+            </g>
+            <circle r="14" fill="none" stroke="#1c2226" stroke-width="1.2"/>
+          </g>
+          <g id="fxWall" style="opacity:0"><rect id="fxWallR" x="234" y="330" width="332" height="0" fill="url(#brick)" stroke="#3d332a" stroke-width="3"/><rect id="fxWallS" x="234" y="330" width="332" height="0" fill="url(#wallShade)"/><path id="fxWallTop" fill="#8f8070" stroke="#3d332a" stroke-width="3" stroke-linejoin="round"/><path id="fxCrack" fill="none" stroke="#231c15" stroke-width="3.5" stroke-linecap="round"/><g id="fxDust"></g></g>
+          <g id="fxPS" style="opacity:0" filter="url(#glow)"><rect id="fxPSR" x="244" y="205" width="312" height="125" rx="8" fill="url(#limeWall)" stroke="#c8ff5a" stroke-width="4"/><path id="fxPSF" fill="#b6ff3a" opacity=".85"/></g>
+          <g id="fxTor"></g>
+          <rect id="fxWhite" width="800" height="520" fill="#fff" style="opacity:0" pointer-events="none"/>
+          <circle id="fxRing" r="10" fill="none" stroke="#ffe066" stroke-width="8" style="opacity:0"/>
+          <g id="fxBolts" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linejoin="round" filter="url(#glow)"></g>
+          <g id="fxTop"></g>
+        </svg>
+        <div class="spcap" id="spcap"><small id="spcapS"></small><b id="spcapB"></b></div>
+        <div class="cbar"><div class="cprompt" id="prompt"></div><div class="ctl" id="ctl"></div><div class="hint" id="hint" hidden></div>
+          <div class="cheer" id="cheer" hidden><div class="warmNote">🎁 경기 시작 전 응원 타임! 1라운드 친구들도 뽑기 가능</div><button id="cheerBtn">📣 응원하기!<small>마구 눌러서 게이지를 채워요</small></button><div class="cg"><i id="cgBar"></i><span id="cgTxt"></span></div><button id="drawBtn" hidden>🎁 응원 뽑기!</button><div class="recb"><div class="rt" id="recT"></div><div class="rbtns" id="rbtns"><button data-r="L">◀ 왼쪽<small></small></button><button data-r="C">가운데<small></small></button><button data-r="R">오른쪽 ▶<small></small></button></div></div></div></div>
+        <div class="gacha" id="gacha"><div><div class="gt">📣 응원 뽑기!</div><div class="gcards" id="gcards"></div><div class="gres" id="gres"></div></div></div>
+        <div class="toast" id="toast"></div>
+        <div class="pcd" id="pcd"></div>
+        <div class="flash" id="flash"></div><div id="warmCap">📣 응원 타임!<small>15초 동안 응원하고 뽑기를 해 보세요</small></div>
+        <div class="dm" id="dm"><div><div class="dmT" id="dmT"></div><div class="dmB">데스매치</div><div class="dmS">SUDDEN DEATH</div><p id="dmD"></p></div></div>
+        <div class="vsi" id="vsi"><div class="rd" id="vsRd"></div><div class="row"><div class="pc R"><div class="nmv" id="vsRn"></div><div class="no" id="vsRno"></div></div><div class="vs">VS</div><div class="pc B"><div class="no" id="vsBno"></div><div class="nmv" id="vsBn"></div></div></div><div class="mine" id="vsMine" hidden>⭐ 내 차례예요!</div></div>
+        <div class="ov" id="ov"><div><div class="small" style="font-weight:700;opacity:.8">나의 1:1 상대</div><div class="vsrow"><span id="ovMe"></span><b>VS</b><span id="ovOpp"></span></div><p id="ovDesc" style="max-width:26em;margin:14px auto 0"></p></div></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="phase" id="phase"><div class="phtop"><div><h3 id="phT">준비</h3><p id="phD"></p></div><div class="cd" id="cd"></div></div><div class="tbar"><i id="tbar"></i></div><p id="done"></p></div>
+      <div class="res" id="res"><span class="mut">결과가 여기에 나와요</span></div>
+      <div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:8px">전체 라운드 현황</div><ul class="pairs" id="pairs"></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.final{border-radius:22px;padding:28px 20px;color:#fff;text-align:center;background:var(--grass)}
+.final.R{background:var(--red)}.final.B{background:var(--blue)}
+.final .disp{font-size:clamp(40px,9vw,72px)}
+.mystats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.mystats div{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.mystats b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:34px;display:block;color:var(--grass)}
+</style>
+<section class="view" id="v-result"><div class="wrap" style="max-width:860px">
+  <div class="final" id="fin"><div class="small" style="font-weight:700;opacity:.85">승부차기 종료</div><div class="disp" id="finScore"></div><div style="font-size:20px;font-weight:900;margin-top:6px" id="finWho"></div></div>
+  <h3 style="font-size:24px;margin:22px 0 0">내 기록</h3>
+  <div class="mystats" id="myStats"></div>
+  <p class="mut" id="finSaved"></p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="again" style="background:var(--grass);color:#fff">라커룸으로</button><button class="ghost" id="toLobby">로비로</button></div>
+  <h3 style="font-size:24px;margin:26px 0 0">우리 반 누적 기록</h3>
+  <div class="recs" id="finBoard"></div>
+</div></section>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='kickoff_class_v1';
+let mem={servers:{}};
+try{const t=localStorage.getItem(KEY);if(t)mem=JSON.parse(t)||mem}catch(e){}
+if(!mem.servers)mem.servers={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
+const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const gen=(n,ch)=>Array.from({length:n},()=>ch[Math.floor(Math.random()*ch.length)]).join('');
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const LR=()=>Math.random()<.5?'L':'R';
+const DIR={L:'왼쪽',R:'오른쪽'};
+const TN={R:'레드',B:'블루'};
+const POS={GK:['골키퍼','GK','상대가 슈팅할 때 왼쪽이나 오른쪽으로 다이빙해 골문을 지켜요.'],DF:['수비수','DF','양옆에 선 상대 공격수 중 누구를 막을지 골라 패스와 슈팅을 끊어요.'],MF:['미드필더','MF','공을 잡으면 우리 공격수 중 한 명을 골라 패스해요.'],FW:['공격수','FW','패스를 받으면 슈팅 왼쪽, 슈팅 오른쪽, 옆 공격수에게 패스 중에서 골라요.']};
+const CATS=[['최다 득점',v=>v.g||0,'골'],['최다 선방',v=>v.s||0,'회'],['최다 승리',v=>v.w||0,'승'],['최고 슈팅 성공률',v=>(v.k||0)>=3?Math.round(100*(v.g||0)/v.k):0,'%','3번 이상 찬 학생만']];
+const ses={code:null,me:null,num:null,teacher:false,room:null};
+let room=null,M=null,G=null,timers=[];
+const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
+
+function show(id){if(curView!==id)window.scrollTo(0,0);curView=id;$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));saveSes();
+  const sv=ses.code&&mem.servers[ses.code];const c=$('#ctx');
+  if(sv&&id!=='home'&&id!=='teacher'){c.hidden=false;c.textContent=sv.name+' · '+ses.code+(ses.me&&id!=='tserver'?' · '+ses.me:'')}else c.hidden=true;
+  if(typeof bgmStart==='function'){if(id==='locker'||id==='match')bgmStart();else bgmStop()}
+  $('#homeBtn').hidden=id==='home';$('#homeBtn').textContent=id==='match'?'경기 나가기':'처음으로';}
+$('#homeBtn').onclick=()=>{clearTimers();if(sock&&ses.room)sock.emit('r:leave');Object.assign(ses,{room:null,teacher:false});M=null;G=null;room=null;CUR={phase:null,i:-1};show('home')};
+document.addEventListener('pointerdown',()=>{try{actx()}catch(e){}},{capture:true});
+
+function board(sv){return CATS.map(([t,f,u,note])=>{const rows=Object.entries(sv.stats||{}).map(([n,v])=>[n,f(v)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return `<div class="card rec"><h3>${t}</h3>${note?`<p class="mut small" style="margin:-4px 0 6px">${note}</p>`:''}${rows.length?`<div class="top">${esc(rows[0][0])}</div><ol>${rows.map(([n,v])=>`<li><span>${esc(n)}</span><b>${v}${u}</b></li>`).join('')}</ol>`:'<p class="mut" style="margin:0">아직 기록이 없어요</p>'}</div>`}).join('')}
+
+/* sound: synthesized in the browser */
+const SND={on:true,ctx:null,bgOn:false};
+try{SND.on=localStorage.getItem('kickoff_snd')!=='0'}catch(e){}
+const mtof=m=>440*2**((m-69)/12);
+function actx(){try{if(!SND.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;const c=new C();SND.ctx=c;
+    SND.out=c.createGain();SND.out.gain.value=SND.on?.9:0;const comp=c.createDynamicsCompressor();SND.out.connect(comp);comp.connect(c.destination);
+    const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;SND.noise=buf}
+  if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}catch(e){return null}}
+function env(g,t,a,peak,hold,rel){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setValueAtTime(peak,t+a+hold);g.gain.exponentialRampToValueAtTime(.0001,t+a+hold+rel)}
+function tone(type,f,t,dur,peak,dest,a=.01,det=0,rel=.25){const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.detune.value=det;env(g,t,a,peak,Math.max(0,dur-a),rel);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+rel+.05);return o}
+function noise(t,dur,peak,dest,type,freq,q=.8,a=.2,rel=.8){const c=SND.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=SND.noise;s.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q;env(g,t,a,peak,Math.max(0,dur-a),rel);s.connect(f);f.connect(g);g.connect(dest);s.start(t,Math.random());s.stop(t+dur+rel+.1);return f}
+const BPM=126,S16=60/BPM/4;
+const BCH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],BASS=[45,41,48,43];
+const LEAD=[[76,0,0,79,0,81,0,0,79,0,76,0,74,0,76,0],[72,0,0,74,0,76,0,0,77,0,76,0,72,0,0,0],[76,0,0,79,0,81,0,83,0,84,0,83,81,0,79,0],[74,0,0,0,71,0,74,0,79,0,0,0,78,0,79,0]];
+function bgmStart(){const c=actx();if(!c||SND.bgOn)return;SND.bgOn=true;const g=c.createGain();g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.5,c.currentTime+2);g.connect(SND.out);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4800;lp.connect(g);const bl=c.createBiquadFilter();bl.type='lowpass';bl.frequency.value=520;bl.Q.value=4;bl.connect(g);
+  SND.bg=g;SND.bgIn=lp;SND.bass=bl;SND.nt=c.currentTime+.15;SND.step=0;SND.tm=setInterval(bgmTick,100)}
+function bgmTick(){const c=SND.ctx;if(!c||!SND.bgOn)return;if(SND.nt<c.currentTime)SND.nt=c.currentTime+.05;while(SND.nt<c.currentTime+.35){bgmStep(SND.step,SND.nt);SND.nt+=S16;SND.step++}}
+function kickDrum(t,d){const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);o.connect(g);g.connect(d);o.start(t);o.stop(t+.3)}
+function bgmStep(s,t){const bar=Math.floor(s/16)%4,i=s%16,L=Math.floor(s/64),d=SND.bgIn,g=SND.bg,ch=BCH[bar],brk=L%4===3&&bar>=2;
+  if(!brk&&i%4===0)kickDrum(t,g);
+  if(!brk&&(i===4||i===12))noise(t,.04,.16,g,'bandpass',1700,.8,.002,.13);
+  if(i%4===2)noise(t,.015,brk?.03:.06,g,'highpass',7000,.7,.001,.05);
+  if(i%2===1&&!brk&&Math.random()<.35)noise(t,.01,.025,g,'highpass',9000,.7,.001,.03);
+  if(i%4===2||(i===15&&bar===3))tone('sawtooth',mtof(BASS[bar]),t,S16*1.5,.16,SND.bass,.004,0,.05);
+  if([0,3,6,10,12].includes(i))ch.forEach((m,j)=>tone(j?'square':'sawtooth',mtof(m+12),t,S16*.9,.022,d,.004,j*4-4,.08));
+  if(i===0)ch.forEach(m=>tone('triangle',mtof(m),t,S16*15,.014,d,.4,0,.4));
+  const n=LEAD[bar][i];if(L%2===1&&n){tone('square',mtof(n),t,S16*1.6,.03,d,.004,0,.18);tone('triangle',mtof(n+12),t,S16*1.2,.022,d,.004,5,.2)}
+  if(L%2===0&&i%2===0&&!brk){const a=[0,1,2,1,2,0,1,2][i/2];tone('triangle',mtof(ch[a]+24),t,S16*.8,.02,d,.003,0,.12)}}
+function bgmStop(){if(!SND.bgOn)return;SND.bgOn=false;clearInterval(SND.tm);const c=SND.ctx,g=SND.bg;g.gain.cancelScheduledValues(c.currentTime);g.gain.setTargetAtTime(0,c.currentTime,.4);setTimeout(()=>{try{g.disconnect()}catch(e){}},3000)}
+function duck(on){if(SND.bgOn&&SND.ctx){SND.bg.gain.cancelScheduledValues(SND.ctx.currentTime);SND.bg.gain.setTargetAtTime(on?.1:.5,SND.ctx.currentTime,.3)}}
+function sfxGoal(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.connect(o);
+  noise(t,2.4,.34,o,'bandpass',850,.55,.3,1.8);noise(t+.1,2.2,.12,o,'bandpass',2300,1.1,.4,1.5);
+  for(let i=0;i<18;i++)noise(t+.25+Math.random()*2.2,.015,.16,o,'highpass',1600,.7,.002,.07);
+  [[67,0],[72,.13],[76,.26],[79,.39]].forEach(([m,d])=>{tone('sawtooth',mtof(m),t+d,.11,.07,lp,.008);tone('square',mtof(m+12),t+d,.11,.025,lp,.008)});
+  [84,79,76,72].forEach((m,i)=>tone('sawtooth',mtof(m),t+.54,1,.055-i*.008,lp,.02,i?4:0,.5))}
+function sfxSave(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(o);
+  const f=noise(t,1.3,.3,o,'lowpass',750,.9,.3,1.3);f.frequency.setValueAtTime(800,t);f.frequency.linearRampToValueAtTime(280,t+1.9);
+  [[67,0],[66,.38],[65,.76]].forEach(([m,d])=>{const x=tone('sawtooth',mtof(m),t+d,.32,.08,lp,.03);x.frequency.linearRampToValueAtTime(mtof(m)*.97,t+d+.32)});
+  const last=tone('sawtooth',mtof(64),t+1.14,1.1,.08,lp,.03,0,.5);const v=c.createOscillator(),vg=c.createGain();v.frequency.value=5.5;vg.gain.value=9;v.connect(vg);vg.connect(last.frequency);v.start(t+1.14);v.stop(t+2.8)}
+function sfxVs(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;
+  const f=noise(t,.45,.18,o,'bandpass',400,1.4,.25,.2);f.frequency.setValueAtTime(300,t);f.frequency.exponentialRampToValueAtTime(3000,t+.45);
+  const b=tone('sine',120,t+.42,.35,.5,o,.005,0,.5);b.frequency.setValueAtTime(140,t+.42);b.frequency.exponentialRampToValueAtTime(42,t+1);
+  noise(t+.42,.06,.4,o,'lowpass',1800,.7,.003,.35);
+  [[72,0],[79,0]].forEach(([m])=>tone('square',mtof(m),t+.44,.12,.03,o,.005,0,.3))}
+function sfxCharge(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(400,t);lp.frequency.exponentialRampToValueAtTime(4000,t+1);lp.connect(o);
+  const s=tone('sawtooth',110,t,1,.12,lp,.05,0,.2);s.frequency.exponentialRampToValueAtTime(880,t+1);const s2=tone('sawtooth',112,t,1,.08,lp,.05,10,.2);s2.frequency.exponentialRampToValueAtTime(890,t+1);
+  const f=noise(t,1,.14,o,'bandpass',500,1.2,.6,.2);f.frequency.exponentialRampToValueAtTime(5000,t+1)}
+function sfxBoom(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;const b=tone('sine',90,t,.6,.8,o,.003,0,.7);b.frequency.exponentialRampToValueAtTime(30,t+.9);
+  noise(t,.25,.6,o,'lowpass',2500,.6,.003,.9);noise(t,.1,.3,o,'highpass',3000,.6,.002,.3)}
+function sfxThunder(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;noise(t,.05,.7,o,'highpass',2500,.5,.002,.25);noise(t+.12,.04,.5,o,'highpass',2000,.5,.002,.2);
+  noise(t+.05,1.2,.45,o,'lowpass',220,.6,.05,1.6);[60,64,67,72].forEach((m,i)=>tone('sine',mtof(m),t+.3,1.1,.05,o,.3,i*3,.8))}
+function sfxFlame(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;const f=noise(t,1.3,.3,o,'bandpass',500,.7,.3,.5);f.frequency.exponentialRampToValueAtTime(2400,t+1.3);
+  for(let i=0;i<16;i++)noise(t+Math.random()*1.3,.02,.14,o,'highpass',2500,.7,.002,.05)}
+function sfxRumble(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;noise(t,1.1,.55,o,'lowpass',170,.8,.15,.8);const s=tone('sine',48,t,1.1,.35,o,.1,0,.6);s.frequency.linearRampToValueAtTime(36,t+1.4)}
+function sfxHum(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;lp.connect(o);
+  const a=tone('sawtooth',110,t,1.1,.09,lp,.15,0,.4),b=tone('sawtooth',165,t,1.1,.07,lp,.15,6,.4),l=c.createOscillator(),lg=c.createGain();l.frequency.value=9;lg.gain.value=14;l.connect(lg);lg.connect(a.frequency);lg.connect(b.frequency);l.start(t);l.stop(t+1.6);
+  [72,79,84].forEach((m,i)=>tone('triangle',mtof(m),t+.1+i*.08,.5,.05,o,.02,0,.4))}
+function sfxShield(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;[523,1187,1760,2489].forEach((f,i)=>tone('sine',f,t,.05,.18/(i+1),o,.002,0,1.2-i*.2));sfxBoom()}
+function sfxReady(){const c=actx();if(!c)return;const t=c.currentTime+.02;[72,76,79,84].forEach((m,i)=>tone('triangle',mtof(m),t+i*.08,.12,.08,SND.out,.005,0,.3))}
+function sfxRoar(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.connect(o);
+  const r=tone('sawtooth',95,t,1.1,.22,lp,.08,0,.5);r.frequency.linearRampToValueAtTime(140,t+.4);r.frequency.linearRampToValueAtTime(70,t+1.4);
+  const r2=tone('square',48,t,1.1,.12,lp,.08,0,.5);const lf=c.createOscillator(),lg=c.createGain();lf.frequency.value=28;lg.gain.value=30;lf.connect(lg);lg.connect(r.frequency);lf.start(t);lf.stop(t+1.7);
+  noise(t,1,.2,o,'bandpass',520,1.1,.1,.6)}
+function sfxClap(){const c=actx();if(!c)return;noise(c.currentTime+.005,.012,.12,SND.out,'bandpass',2200,.8,.001,.06)}
+function sfxBlip(f){const c=actx();if(!c)return;tone('triangle',f,c.currentTime+.005,.05,.07,SND.out,.002,0,.06)}
+function sfxBoing(){const c=actx();if(!c)return;const t=c.currentTime+.02,x=tone('triangle',520,t,.5,.12,SND.out,.005,0,.3);x.frequency.exponentialRampToValueAtTime(130,t+.5)}
+function setSnd(on){SND.on=on;try{localStorage.setItem('kickoff_snd',on?'1':'0')}catch(e){}actx();if(SND.out)SND.out.gain.setTargetAtTime(on?.9:0,SND.ctx.currentTime,.05);
+  const b=$('#sndBtn');b.textContent=on?'🔊':'🔇';b.setAttribute('aria-label',on?'소리 끄기':'소리 켜기')}
+$('#sndBtn').onclick=()=>setSnd(!SND.on);setSnd(SND.on);
+
+/* ===== 실시간 연결 ===== */
+const PID=(()=>{try{let p=sessionStorage.getItem('kick_pid');if(!p){p='p'+gen(12,CH);sessionStorage.setItem('kick_pid',p)}return p}catch(e){return 'p'+gen(12,CH)}})();
+let sock=null,SRV=null,curView='home';
+function keep(info){if(!info||!info.code)return;const o=mem.servers[info.code]||{};mem.servers[info.code]={code:info.code,name:info.name,created:info.created,ver:info.ver,stats:info.stats,t:!!o.t};save()}
+function saveSes(){try{sessionStorage.setItem('kick_ses',JSON.stringify(ses))}catch(e){}}
+function netBar(ok,msg){const b=$('#netBar');b.hidden=ok;if(msg)b.textContent=msg}
+function snack(msg){const e=$('#snack');e.textContent=msg;e.classList.add('on');clearTimeout(snack.t);snack.t=setTimeout(()=>e.classList.remove('on'),3200)}
+function net(){if(sock)return sock;if(typeof io!=='function'){netBar(false,'게임 서버에 연결할 수 없어요. 인터넷 연결을 확인하고 주소를 다시 열어 주세요.');return null}
+  sock=io({transports:['websocket','polling'],reconnectionDelayMax:4000});
+  netBar(false,'서버에 연결하는 중이에요… (서버가 잠들어 있었다면 1분쯤 걸려요)');
+  sock.on('connect',()=>{sock.emit('hello',{pid:PID});netBar(true);rejoin()});
+  sock.on('disconnect',()=>netBar(false,'연결이 잠깐 끊겼어요. 다시 연결하는 중…'));
+  sock.on('connect_error',()=>netBar(false,'서버에 연결하는 중이에요… (서버가 잠들어 있었다면 1분쯤 걸려요)'));
+  sock.on('srv',onSrv);sock.on('room',onRoom);sock.on('m:state',onM);sock.on('m:kick',onKick);sock.on('m:draw',onDraw);sock.on('m:end',onEnd);
+  return sock}
+function rejoin(){if(!ses.code)return;const b=mem.servers[ses.code];
+  if(ses.teacher)sock.emit('t:open',{code:ses.code,backup:b},r=>{if(r&&r.ok)onSrv(r.srv)});
+  else if(ses.room)sock.emit('r:resume',{code:ses.code,room:ses.room,name:ses.me,num:ses.num,backup:b},r=>{
+    if(r&&r.ok)return;sock.emit('s:join',{code:ses.code,name:ses.me,num:ses.num,backup:b},x=>{if(x&&x.ok)onSrv(x.srv)});
+    ses.room=null;saveSes();if(curView==='locker'||curView==='match'){lobby();$('#rErr').textContent='방이 사라져서 로비로 돌아왔어요.'}});
+  else if(ses.me)sock.emit('s:join',{code:ses.code,name:ses.me,num:ses.num,backup:b},r=>{if(r&&r.ok)onSrv(r.srv)})}
+function onSrv(info){keep(info);if(info.code!==ses.code)return;SRV=info;
+  if(curView==='tserver')renderTS();
+  if(curView==='slobby'&&!$('#lbBoard').hidden)$('#lbBoard').innerHTML=board(info);
+  if(curView==='result')$('#finBoard').innerHTML=board(info)}
+
+/* ===== 교사 ===== */
+function teacherList(){const e=Object.values(mem.servers).filter(s=>s.t).sort((a,b)=>(b.created||0)-(a.created||0));
+  $('#srvList').innerHTML=e.length?e.map(s=>`<button class="srv" data-c="${esc(s.code)}"><span><b>${esc(s.name)}</b><br><span class="mut small">학생 ${Object.keys(s.stats||{}).length}명 기록</span></span><code>${esc(s.code)}</code></button>`).join(''):'<p class="mut">아직 이 기기에서 만든 서버가 없어요.</p>';
+  $$('#srvList .srv').forEach(b=>b.onclick=()=>openServer(b.dataset.c))}
+$('#goTeacher').onclick=()=>{net();teacherList();show('teacher')};
+$('#mkSrv').onclick=()=>{const s=net();if(!s)return;const b=$('#mkSrv');b.disabled=true;b.textContent='만드는 중…';
+  s.emit('t:create',{name:$('#srvName').value.trim()||'우리 반'},r=>{b.disabled=false;b.textContent='서버 만들기';if(!r||!r.ok)return snack('서버를 만들지 못했어요. 다시 눌러 주세요.');
+    keep(r.srv);mem.servers[r.srv.code].t=true;save();$('#srvName').value='';openServer(r.srv.code)})};
+function openServer(c){const s=net();if(!s)return;Object.assign(ses,{teacher:true,code:c,me:null,num:null,room:null});saveSes();
+  s.emit('t:open',{code:c,backup:mem.servers[c]},r=>{if(!r||!r.ok)return snack('서버를 열지 못했어요.');SRV=r.srv;keep(r.srv);show('tserver');renderTS()})}
+function renderTS(){const s=SRV;if(!s)return;$('#tsName').textContent=s.name;$('#tsCode').textContent=s.code;$('#tsRecs').innerHTML=board(s);
+  $('#tsRooms').innerHTML=s.rooms.length?s.rooms.map(r=>`<div class="rm"><b>방 ${esc(r.code)}</b><span>${r.state==='match'&&r.tot?`경기 중 · 레드 ${r.tot.R} : ${r.tot.B} 블루`:'라커룸에서 기다리는 중'}</span><em>${r.n}명</em></div>`).join(''):'<p class="mut" style="margin:0">아직 열린 방이 없어요. 학생이 방을 만들면 여기에 보여요.</p>'}
+$('#tsReset').onclick=()=>$('#dlg').classList.add('on');
+$('#dlgNo').onclick=()=>$('#dlg').classList.remove('on');
+$('#dlgYes').onclick=()=>{net().emit('t:reset',{code:ses.code});$('#dlg').classList.remove('on')};
+$('#tsStudent').onclick=()=>{$('#jCode').value=ses.code;studentJoin()};
+
+/* ===== 학생 ===== */
+function studentJoin(){net();$('#jErr').textContent='';$('#jHint').textContent='선생님이 알려준 서버 코드를 입력해요. 내 번호는 경기에서 등번호가 돼요.';
+  try{const l=JSON.parse(localStorage.getItem('kick_me')||'null');if(l){if(!$('#jCode').value)$('#jCode').value=l.code;if(!$('#jName').value)$('#jName').value=l.name;if(!$('#jNum').value)$('#jNum').value=l.num}}catch(e){}
+  show('sjoin')}
+$('#goStudent').onclick=studentJoin;
+$('#jGo').onclick=()=>{const c=$('#jCode').value.trim().toUpperCase(),n=$('#jName').value.trim(),no=+$('#jNum').value;
+  if(!/^[A-Z0-9]{6}$/.test(c))return $('#jErr').textContent='서버 코드 6글자를 확인해 주세요.';
+  if(!Number.isInteger(no)||no<1||no>99)return $('#jErr').textContent='내 번호를 1~99 사이 숫자로 입력해 주세요.';
+  if(!n)return $('#jErr').textContent='이름을 입력해 주세요.';
+  const s=net();if(!s)return;const b=$('#jGo');b.disabled=true;b.textContent='들어가는 중…';
+  s.emit('s:join',{code:c,name:n,num:no,backup:mem.servers[c]},r=>{b.disabled=false;b.textContent='입장하기';
+    if(!r||!r.ok)return $('#jErr').textContent=r&&r.msg||'연결에 실패했어요. 다시 눌러 주세요.';
+    Object.assign(ses,{teacher:false,code:c,me:n,num:no,room:null});keep(r.srv);SRV=r.srv;
+    try{localStorage.setItem('kick_me',JSON.stringify({code:c,name:n,num:no}))}catch(e){}lobby()})};
+function lobby(){ses.room=null;room=null;saveSes();$('#lbHello').textContent=`${ses.num}번 ${ses.me} 선수, 반가워요! 방을 만들거나 친구 방에 들어가세요.`;$('#lbBoard').hidden=true;$('#rErr').textContent='';$('#rCode').value='';show('slobby')}
+$('#lbRecs').onclick=()=>{const b=$('#lbBoard');b.hidden=!b.hidden;b.innerHTML=board(SRV||mem.servers[ses.code]||{stats:{}})};
+$('#mkRoom').onclick=()=>{const s=net();if(!s)return;s.emit('r:create',{},r=>{if(!r||!r.ok)return $('#rErr').textContent=r&&r.msg||'방을 만들지 못했어요.';ses.room=r.code;room=r.room;saveSes();show('locker');renderLocker()})};
+$('#joinRoom').onclick=()=>{const c=$('#rCode').value.trim();if(!/^\d{4}$/.test(c))return $('#rErr').textContent='4자리 숫자를 입력해 주세요.';
+  const s=net();if(!s)return;s.emit('r:join',{room:c},r=>{if(!r||!r.ok)return $('#rErr').textContent=r&&r.msg||'들어가지 못했어요.';ses.room=r.code;room=r.room;saveSes();
+    if(room&&room.state==='match')show('match');else{show('locker');renderLocker()}})};
+
+/* ===== 라커룸 ===== */
+const cnt=t=>room.players.filter(p=>p.team===t).length;
+function onRoom(info){if(info.code!==ses.room)return;room=info;if(curView==='locker')renderLocker()}
+function renderLocker(){if(!room)return;const me=room.players.find(p=>p.pid===PID);if(!me)return;const host=room.host===PID;
+  $('#lkCode').textContent=room.code;
+  ['R','B'].forEach(t=>{const ps=room.players.filter(p=>p.team===t);
+    $('#ls'+t).innerHTML=ps.map(p=>`<li class="${p.pid===PID?'me':''}${p.online?'':' off'}"><span class="no">${p.num}</span>${esc(p.name)}${p.pid===PID?' (나)':''}${p.pid===room.host?' 👑':''}</li>`).join('');
+    $('#cnt'+t).textContent=ps.length+'/'+room.size;
+    const b=$(`.team button[data-team=${t}]`),f=ps.length>=room.size;b.textContent=me.team===t?'✓ 내 팀':f?'꽉 찼어요':TN[t]+' 팀 선택';b.disabled=me.team===t||f});
+  const none=room.players.filter(p=>!p.team);
+  $('#lkWait').textContent=none.length?`아직 팀을 안 고른 친구: ${none.map(p=>p.name).join(', ')}`:'';
+  $('#lkCount').textContent=`입장 ${room.players.length}명 · 팀당 최대 ${room.size}명`;
+  $('#segSize').innerHTML=[6,8,10,12,15].map(n=>`<button class="${room.size===n?'on':''}" data-n="${n}" ${host?'':'disabled'}>${n}</button>`).join('');
+  $('#segMin').innerHTML=[1,2,3].map(v=>`<button class="${room.laps===v?'on':''}" data-m="${v}" ${host?'':'disabled'}>${v}바퀴</button>`).join('');
+  $$('#segSize button').forEach(b=>b.onclick=()=>net().emit('r:set',{size:+b.dataset.n}));
+  $$('#segMin button').forEach(b=>b.onclick=()=>net().emit('r:set',{laps:+b.dataset.m}));
+  const d=cnt('R')-cnt('B'),cpu=d?` 인원이 모자란 ${TN[d>0?'B':'R']} 팀에는 컴퓨터 ${Math.abs(d)}명이 들어가요 🤖`:'';
+  $('#lkStart').hidden=!host;$('#lkStart').disabled=false;
+  $('#lkNote').textContent=(host?'모두 들어왔으면 경기 시작을 눌러 주세요. 팀을 안 고른 친구는 자동으로 배정돼요.':me.team?'방장(👑)이 경기를 시작하길 기다리는 중…':'팀을 골라 주세요. 설정은 방장(👑)만 바꿀 수 있어요.')+cpu}
+$$('.team button').forEach(b=>b.onclick=()=>net().emit('r:team',{team:b.dataset.team}));
+$('#lkStart').onclick=()=>{$('#lkStart').disabled=true;net().emit('r:start')};
+
+
+/* 1v1 shootout */
+const TIME=15000;
+const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
+const D3={L:'왼쪽',C:'가운데',R:'오른쪽'},DTO={L:'왼쪽으로',C:'가운데로',R:'오른쪽으로'};
+const jo=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<11172?(c%28?a:b):b)};
+const nm=p=>p?p.name:'';
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const other=t=>t==='R'?'B':'R';
+const NS='http://www.w3.org/2000/svg';
+const mk=(tag,at,parent)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);parent&&parent.appendChild(e);return e};
+const setT=(id,x,y,r=0,s=1)=>$(id).setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${s})`);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const easeOut=t=>1-(1-t)*(1-t),easeIO=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+function tween(ms,f,ease=x=>x){return new Promise(res=>{if(RM||document.hidden){f(1);return res()}const t0=performance.now();
+  const step=n=>{const t=Math.min(1,(n-t0)/ms);f(ease(t));if(t<1)requestAnimationFrame(step);else res()};requestAnimationFrame(step)})}
+const wait=ms=>new Promise(r=>later(r,ms));
+const HAIR=['#2a1c12','#1a1410','#3b2616','#4a2f1b','#111'];
+const hairOf=n=>HAIR[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%HAIR.length];
+
+let built=false;
+function buildScene(){if(built)return;built=true;
+  const cr=$('#crowd'),cols=['#e0393e','#2a68dd','#ffc61a','#f4f4f4','#2e8b45','#e0393e','#2a68dd','#9c1a20','#163d8f'],skins=['#f1c29b','#e0ac85','#c98e66','#f6d2b0'];
+  for(let r=0;r<10;r++){const y=34+r*12,off=r%2?7:0;for(let x=-4+off;x<806;x+=14){const g=mk('g',{class:'fan'+(Math.random()<.65?' j':'')},cr);g.style.animationDelay=(Math.random()*.25).toFixed(2)+'s';
+    const s=.75+r*.035;mk('rect',{x:x-5*s,y:y-2,width:10*s,height:11*s,rx:3,fill:rnd(cols),opacity:.55+r*.04},g);mk('circle',{cx:x,cy:y-5,r:3.8*s,fill:rnd(skins),opacity:.6+r*.04},g)}}
+  const ads=$('#ads'),A=[['킥오프 교실','#ffc61a','#13201a'],['FAIR PLAY','#13201a','#fff'],['팀워크 최고','#e0393e','#fff'],['KICKOFF','#2a68dd','#fff']];
+  A.concat(A).forEach((a,i)=>{mk('rect',{x:i*100,y:150,width:100,height:28,fill:a[1]},ads);const t=mk('text',{x:i*100+50,y:169,'text-anchor':'middle','font-size':13,'font-weight':900,fill:a[2],'font-family':'Noto Sans KR,sans-serif'},ads);t.textContent=a[0]});
+  mk('rect',{x:0,y:176,width:800,height:3,fill:'#0006'},ads);
+  const gr=$('#grass'),n=11;for(let i=0;i<n;i++){const y0=178+342*((i/n)**1.5),y1=178+342*(((i+1)/n)**1.5);mk('rect',{x:0,y:y0,width:800,height:y1-y0+.5,fill:i%2?'#2f8f47':'#2a813f'},gr)}}
+const GS=.72,KS=.86;
+const GKP={N:[400,330,0],L:[366,324,-76],R:[434,324,76],C:[400,312,0]};
+const BT={L:[280,262],C:[400,240],R:[520,262]};
+function armsUp(u){$('#gkArmsN').style.display=u?'none':'';$('#gkArmsU').style.display=u?'':'none'}
+function placeBall(x,y,s,rot=0){setT('#ball',x,y,rot,s);const sh=$('#bsh'),gy=y>330?Math.min(470,y+12*s):lerp(330,468,(y-240)/230);sh.setAttribute('cx',x.toFixed(1));sh.setAttribute('cy',Math.max(332,gy).toFixed(1));sh.setAttribute('rx',(14*s).toFixed(1));sh.setAttribute('ry',(4*s).toFixed(1))}
+function resetScene(kp,gp,meRole){buildScene();
+  $('#gk').setAttribute('class','kit'+gp.team);$('#kk').setAttribute('class','kit'+kp.team);
+  setT('#gk',...GKP.N,GS);armsUp(false);$('#gkHair').setAttribute('fill',hairOf(nm(gp)));$('#kHair').setAttribute('fill',hairOf(nm(kp)));
+  setT('#kk',322,486,0,KS);$('#kleg').setAttribute('transform','');
+  $('#kName').textContent=nm(kp).slice(0,5);$('#kNum').textContent=String(kp.num);$('#gkNum').textContent=String(gp.num);
+  $('#gkTagT').textContent=(meRole==='g'?'나':nm(gp))+' · '+TN[gp.team]+' 골키퍼';setT('#gkTag',400,190);
+  $('#netBack').setAttribute('transform','');placeBall(400,455,1);$('#flash').className='flash';$('#crowd').classList.remove('cheer');fxReset()}
+const TR={n:0,p:[]};
+function trailInit(){const g=$('#fxTrail');if(TR.p.length)return;for(let i=0;i<28;i++)TR.p.push({e:mk('circle',{r:0,fill:'url(#aqua)',opacity:0},g),o:0,r:0})}
+function trail(x,y,s){trailInit();const p=TR.p[TR.n++%TR.p.length];p.e.setAttribute('cx',x.toFixed(1));p.e.setAttribute('cy',y.toFixed(1));p.o=.95;p.r=22*s;
+  TR.p.forEach(q=>{q.o*=.86;q.r*=.95;q.e.setAttribute('opacity',q.o.toFixed(2));q.e.setAttribute('r',Math.max(0,q.r).toFixed(1))})}
+function trailOff(){TR.p.forEach(q=>{q.o=0;q.e.setAttribute('opacity',0)})}
+function ballFire(on,x,y,s){const e=$('#fxBA');e.style.opacity=on?1:0;if(on)setT('#fxBA',x,y,0,s*(1+Math.random()*.15))}
+async function ring(x,y,col,max=140){const e=$('#fxRing');e.setAttribute('stroke',col);e.setAttribute('cx',x);e.setAttribute('cy',y);
+  await tween(520,t=>{e.setAttribute('r',(10+max*t).toFixed(1));e.style.opacity=(1-t).toFixed(2);e.setAttribute('stroke-width',(10*(1-t)+1).toFixed(1))},easeOut);e.style.opacity=0}
+function bolts(ms,px,py){const g=$('#fxBolts');const end=performance.now()+ms,Y=py||215;
+  const draw=()=>{g.innerHTML='';if(performance.now()>end||!M)return;for(let i=0;i<3;i++){let x=200+Math.random()*400,y=0,d=`M${x.toFixed(0)} 0`;const tx=px?px+(Math.random()-.5)*24:lerp(330,470,Math.random());
+      while(y<Y){y+=18+Math.random()*22;x+=(tx-x)*(px?.32:.25)+(Math.random()-.5)*46;d+=`L${x.toFixed(0)} ${Math.min(y,Y+5).toFixed(0)}`}mk('path',{d,opacity:(.6+Math.random()*.4).toFixed(2)},g)}
+    later(draw,70+Math.random()*60)};draw()}
+function shieldShow(zone,on){const r=$('#fxShR'),r2=$('#fxShR2'),Z={L:[244,104],C:[348,104],R:[452,104]},[x,w]=zone?Z[zone]:[244,312];
+  [r,r2].forEach(e=>{e.setAttribute('x',x);e.setAttribute('width',w)});const g=$('#fxShield'),cx=x+w/2,cy=268;
+  if(!on){g.style.opacity=0;return}
+  return tween(260,t=>{g.style.opacity=t;g.setAttribute('transform',`translate(${cx} ${cy}) scale(${lerp(.2,1,t).toFixed(3)}) translate(${-cx} ${-cy})`)},easeOut)}
+function caption(cls,top,big){const c=$('#spcap');$('#spcapS').textContent=top;$('#spcapB').textContent=big;c.className='spcap';void c.offsetWidth;c.className='spcap on '+cls}
+const MV={fire:['🔥','파이어 토네이도','fire'],dragon:['🐉','드래곤 크래쉬','shot'],thunder:['⚡','썬더 브레이크','thunder'],wall:['🧱','무한의 벽','wall'],shield:['💚','파워 쉴드','shield'],gold:['✨','골든 배리어','save'],wave:['🌊','오션 웨이브','wave'],ice:['❄️','아이스 크리미널','ice'],portal:['🌀','포탈슛','portal'],meteor:['☄️','유성블레이드','meteor'],inferno:['💥','폭렬스톰','inferno'],vine:['🌿','무적 덩쿨','vine'],golem:['🗿','가디언 골렘','golem'],hands:['🖐️','무한의 손','hands'],mirror:['🪞','미러월드','mirror'],circus:['🎪','그랜드 서커스','circus'],spear:['🔱','스피어 스트라이크','spear'],tiger:['🐯','타이거 러시','tiger'],pegasus:['🐎','스카이 페가수스','pegasus'],samba:['💃','삼바 스트라이크','samba'],crimson:['🌩️','크림슨 썬더','crimson'],hole:['🕳️','블랙홀 네트','hole'],knuckle:['👊','골든 너클','knuckle'],aegis:['🛡️','아이기스의 방패','aegis']};
+const SHOTS=['fire','dragon','thunder','wave','ice','portal','meteor','inferno','spear','tiger','pegasus','samba'],SAVES=['wall','shield','gold','vine','golem','hands','mirror','circus','crimson','hole','knuckle','aegis'];
+const AURA={fire:'url(#fire)',dragon:'url(#aqua)',thunder:'url(#elec)',wall:'url(#gold)',shield:'url(#limeG)',gold:'url(#gold)',wave:'url(#gWater)',ice:'url(#gIce)',portal:'url(#gVoid)',meteor:'url(#gMeteor)',inferno:'url(#fire)',vine:'url(#limeG)',golem:'url(#gTeal)',hands:'url(#gold)',mirror:'url(#gIce)',circus:'url(#gold)',spear:'url(#gIce)',tiger:'url(#fire)',pegasus:'url(#gPeg)',samba:'url(#limeG)',crimson:'url(#gCrimson)',hole:'url(#gVoid)',knuckle:'url(#gold)',aegis:'url(#gAegisHalo)'};
+const RC={fire:'#ff8a2a',dragon:'#6fe4ff',thunder:'#fff27a',wall:'#e8dcc8',shield:'#b6ff3a',gold:'#ffe066',wave:'#9fe6ff',ice:'#e6fbff',portal:'#b27bff',meteor:'#dfe6ff',inferno:'#ff8a2a',vine:'#9fe06a',golem:'#5ff0d6',hands:'#ffe066',mirror:'#f4fbff',circus:'#ff5a8a',spear:'#bff4ff',tiger:'#ffb02e',pegasus:'#9fe6ff',samba:'#b6ff3a',crimson:'#ff2a3a',hole:'#b27bff',knuckle:'#ffe066',aegis:'#ff8ae0'};
+const zoneOf=z=>({L:[244,104],C:[348,104],R:[452,104]})[z]||[244,312];
+function trailFill(f){trailInit();TR.p.forEach(q=>q.e.setAttribute('fill',f))}
+const TOR={p:[]};
+function torInit(){if(TOR.p.length)return;const g=$('#fxTor');for(let i=0;i<48;i++)TOR.p.push({e:mk('circle',{fill:'url(#fire)',opacity:0},g),ph:Math.random()*Math.PI*2,h:Math.random()})}
+function torDraw(cx,cy,u,op){torInit();TOR.p.forEach(p=>{const ang=p.ph+u*15+p.h*3,h=(p.h+u*.7)%1,r=lerp(74,24,h)*(1-.15*Math.min(u,1)),x=cx+Math.cos(ang)*r,y=cy-h*250+Math.sin(ang)*r*.28;
+  p.e.setAttribute('cx',x.toFixed(1));p.e.setAttribute('cy',y.toFixed(1));p.e.setAttribute('r',(7+15*(1-h)).toFixed(1));p.e.setAttribute('opacity',Math.max(0,op*(Math.sin(ang)>0?.95:.5)).toFixed(2))})}
+function torOff(){TOR.p.forEach(p=>p.e.setAttribute('opacity',0))}
+function wallUp(zone){const [x,w]=zoneOf(zone),X=x-8,W=w+16,top=190;$('#fxWall').style.opacity=1;$('#fxCrack').setAttribute('d','');dust(X,W);
+  return tween(300,t=>{const y=lerp(334,top,t),hh=334-y;['#fxWallR','#fxWallS'].forEach(s=>{const e=$(s);e.setAttribute('x',X);e.setAttribute('width',W);e.setAttribute('y',y.toFixed(1));e.setAttribute('height',hh.toFixed(1))});
+    let d=`M${X} ${y.toFixed(1)}`;for(let i=0;i<=10;i++)d+=`L${(X+W*i/10).toFixed(1)} ${(y-(i%2?11:2)).toFixed(1)}`;$('#fxWallTop').setAttribute('d',d+`L${X+W} ${y.toFixed(1)}Z`)},easeOut)}
+function wallOff(){$('#fxWall').style.opacity=0;['#fxWallR','#fxWallS'].forEach(s=>$(s).setAttribute('height',0));$('#fxWallTop').setAttribute('d','');$('#fxCrack').setAttribute('d','');$('#fxDust').innerHTML=''}
+function crack(x,y){let d='';for(let k=0;k<7;k++){const a=k/7*Math.PI*2+Math.random()*.5;let px=x,py=y;d+=`M${px.toFixed(0)} ${py.toFixed(0)}`;for(let j=0;j<3;j++){px+=Math.cos(a)*(10+Math.random()*12)+(Math.random()-.5)*8;py+=Math.sin(a)*(8+Math.random()*10)+(Math.random()-.5)*6;d+=`L${px.toFixed(0)} ${py.toFixed(0)}`}}$('#fxCrack').setAttribute('d',d)}
+function dust(X,W,y0=334){const g=$('#fxDust');g.innerHTML='';const ps=[];for(let i=0;i<16;i++)ps.push({e:mk('circle',{fill:'#d6cab4',opacity:.8},g),x:X+Math.random()*W,vx:(Math.random()-.5)*70,r:6+Math.random()*10});
+  tween(950,t=>ps.forEach(p=>{p.e.setAttribute('cx',(p.x+p.vx*t).toFixed(1));p.e.setAttribute('cy',(y0-34*t).toFixed(1));p.e.setAttribute('r',(p.r*(1+t)).toFixed(1));p.e.setAttribute('opacity',(.8*(1-t)).toFixed(2))}))}
+const PS={on:false};
+function psFlame(){if(!PS.on)return;let d=`M${PS.x} 207`;const n=10;for(let i=1;i<=n;i++){const xx=PS.x+PS.w*i/n;d+=`Q${(xx-PS.w/n/2).toFixed(0)} ${(205-16-Math.random()*30).toFixed(0)} ${xx.toFixed(0)} 207`}$('#fxPSF').setAttribute('d',d+'Z');setTimeout(psFlame,70)}
+function psUp(zone){const [x,w]=zoneOf(zone),g=$('#fxPS'),r=$('#fxPSR');r.setAttribute('x',x);r.setAttribute('width',w);PS.on=true;PS.x=x;PS.w=w;psFlame();
+  return tween(280,t=>{g.setAttribute('transform',`translate(0 ${((1-t)*125).toFixed(1)})`);g.style.opacity=t},easeOut)}
+function psOff(){PS.on=false;$('#fxPS').style.opacity=0;$('#fxPSF').setAttribute('d','')}
+function whiteFlash(){const e=$('#fxWhite');tween(420,t=>{e.style.opacity=(.85*(1-t)).toFixed(2)})}
+/* ===== 새 필살기 10종 ===== */
+const LY=k=>$('#fx'+k);
+const LOOPS=new Set();
+function loop(f){LOOPS.add(f);if(!loop.on){loop.on=true;const step=n=>{if(!LOOPS.size){loop.on=false;return}LOOPS.forEach(fn=>{try{fn(n)}catch(e){LOOPS.delete(fn)}});requestAnimationFrame(step)};requestAnimationFrame(step)}return ()=>LOOPS.delete(f)}
+function fxNewReset(){LOOPS.clear();['Sky','Back','Goal','Top'].forEach(k=>{const g=LY(k);g.innerHTML='';g.removeAttribute('transform');g.style.opacity=1});$('#ball').style.opacity=1;Object.values(FX).forEach(f=>{for(const k in f)if(k[0]==='_')delete f[k]})}
+const rr=(a,b)=>a+Math.random()*(b-a);
+const tf=(e,x,y,r=0,s=1,sy)=>e.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${s.toFixed(3)} ${(sy==null?s:sy).toFixed(3)})`);
+function burst(layer,n,x,y,o={}){const g=LY(layer),ps=[];
+  for(let i=0;i<n;i++){const a=o.ang!=null?o.ang+rr(-o.spread,o.spread):Math.random()*Math.PI*2,v=(o.v||160)*rr(.35,1.1),e=o.shape?o.shape(g,i):mk('circle',{r:o.r||4,fill:o.fill||'#fff'},g);
+    ps.push({e,vx:Math.cos(a)*v,vy:Math.sin(a)*v*(o.flat||1)-(o.up||0),rot:rr(0,360),vr:rr(-540,540),sc:rr(.7,1.3)})}
+  return tween(o.life||800,t=>ps.forEach(p=>{tf(p.e,x+p.vx*t,y+p.vy*t+(o.grav||0)*t*t,p.rot+p.vr*t,p.sc*(o.grow?1+t*o.grow:1-t*.55));p.e.setAttribute('opacity',(1-t*t).toFixed(2))}),easeOut).then(()=>ps.forEach(p=>p.e.remove()))}
+function sparkle(g,col='#fff'){return mk('path',{d:'M0-9L2-2L9 0L2 2L0 9L-2 2L-9 0L-2-2Z',fill:col},g)}
+function rays(layer,x,y,n,col,len=130,w=4){const g=LY(layer),ls=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2+rr(-.1,.1);ls.push({e:mk('line',{stroke:col,'stroke-width':w,'stroke-linecap':'round'},g),a,l:len*rr(.6,1.1)})}
+  return tween(520,t=>ls.forEach(r=>{const a0=r.l*t*.35,a1=r.l*t;r.e.setAttribute('x1',(x+Math.cos(r.a)*a0).toFixed(1));r.e.setAttribute('y1',(y+Math.sin(r.a)*a0*.8).toFixed(1));r.e.setAttribute('x2',(x+Math.cos(r.a)*a1).toFixed(1));r.e.setAttribute('y2',(y+Math.sin(r.a)*a1*.8).toFixed(1));r.e.setAttribute('opacity',(1-t).toFixed(2))}),easeOut).then(()=>ls.forEach(r=>r.e.remove()))}
+async function ringC(x,y,col,max,w=8,ms=520){const e=mk('circle',{cx:x,cy:y,r:6,fill:'none',stroke:col},LY('Top'));await tween(ms,t=>{e.setAttribute('r',(6+max*t).toFixed(1));e.setAttribute('stroke-width',(w*(1-t)+1).toFixed(1));e.setAttribute('opacity',(1-t).toFixed(2))},easeOut);e.remove()}
+const fade=(el,ms=380)=>tween(ms,t=>{el.style.opacity=(1-t).toFixed(2)});
+
+/* --- 소리 --- */
+function sfxWave(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;const f=noise(t,1.5,.42,o,'lowpass',300,.7,.5,.8);f.frequency.exponentialRampToValueAtTime(2200,t+1.4);noise(t+.2,1.2,.16,o,'bandpass',900,.5,.4,.6);const s=tone('sine',55,t,1.4,.3,o,.3,0,.6);s.frequency.linearRampToValueAtTime(80,t+1.4)}
+function sfxSplash(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;noise(t,.12,.5,o,'highpass',1500,.6,.003,.6);noise(t,.5,.3,o,'bandpass',700,.6,.01,.6);for(let i=0;i<10;i++)tone('sine',rr(900,2400),t+rr(0,.5),.03,.05,o,.002,0,.08)}
+function sfxIce(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;for(let i=0;i<14;i++)tone('sine',rr(1800,4200),t+i*.08,.05,.06,o,.002,0,.5);noise(t,1.2,.08,o,'highpass',5000,.6,.3,.5);tone('triangle',mtof(84),t+.9,.4,.05,o,.01,0,.8)}
+function sfxShatter(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;noise(t,.06,.6,o,'highpass',3000,.6,.002,.25);for(let i=0;i<16;i++)tone('sine',rr(2000,6000),t+rr(0,.35),.02,.06,o,.001,0,.25)}
+function sfxWarp(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2000;lp.connect(o);const a=tone('sine',180,t,.45,.14,lp,.02,0,.25);a.frequency.exponentialRampToValueAtTime(900,t+.4);const b=tone('triangle',360,t,.45,.06,lp,.02,12,.25);b.frequency.exponentialRampToValueAtTime(1500,t+.4);const l=c.createOscillator(),lg=c.createGain();l.frequency.value=14;lg.gain.value=40;l.connect(lg);lg.connect(a.frequency);l.start(t);l.stop(t+.8)}
+function sfxZap(){const c=actx();if(!c)return;const t=c.currentTime+.01,x=tone('square',1400,t,.08,.06,SND.out,.002,0,.08);x.frequency.exponentialRampToValueAtTime(200,t+.09)}
+function sfxStar(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;[72,76,79,83,86,88].forEach((m,i)=>tone('sine',mtof(m+12),t+i*.09,.3,.05,o,.01,0,.9));noise(t,1.2,.06,o,'highpass',6000,.6,.4,.5)}
+function sfxWhistle(){const c=actx();if(!c)return;const t=c.currentTime+.01,x=tone('sine',2400,t,.42,.09,SND.out,.01,0,.1);x.frequency.exponentialRampToValueAtTime(380,t+.42)}
+function sfxCreak(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=500;bp.Q.value=3;bp.connect(o);const s=tone('sawtooth',70,t,1.1,.2,bp,.1,0,.4);s.frequency.linearRampToValueAtTime(110,t+.5);s.frequency.linearRampToValueAtTime(60,t+1.1);noise(t+.1,1,.12,o,'bandpass',2500,1.4,.2,.4)}
+function sfxThud(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out,s=tone('sine',120,t,.25,.6,o,.003,0,.3);s.frequency.exponentialRampToValueAtTime(40,t+.3);noise(t,.08,.35,o,'lowpass',900,.6,.003,.3)}
+function sfxChoir(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.connect(o);[60,64,67,72,76].forEach((m,i)=>{tone('sawtooth',mtof(m),t,1.3,.022,lp,.5,-6,.8);tone('triangle',mtof(m),t,1.3,.03,lp,.5,7,.8)});for(let i=0;i<8;i++)tone('sine',mtof(84+[0,4,7,12][i%4]),t+.1+i*.12,.15,.04,o,.003,0,.5)}
+function sfxGlass(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;[88,91,95,100].forEach((m,i)=>tone('sine',mtof(m),t+i*.1,.6,.05,o,.01,0,1.1));noise(t,.9,.05,o,'highpass',7000,.6,.3,.4)}
+function sfxPing(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;[1760,2637,3520].forEach((f,i)=>tone('sine',f,t,.05,.16/(i+1),o,.002,0,1.3));const w=noise(t,.4,.2,o,'bandpass',3000,.8,.01,.3);w.frequency.exponentialRampToValueAtTime(400,t+.4)}
+function sfxCircus(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;lp.connect(o);
+  [[67,0],[72,.12],[76,.24],[79,.36],[76,.48],[79,.6],[84,.72]].forEach(([m,d])=>{tone('square',mtof(m),t+d,.1,.045,lp,.004);tone('triangle',mtof(m-12),t+d,.1,.05,lp,.004)});
+  for(let i=0;i<10;i++)noise(t+i*.05,.02,.12,o,'bandpass',1200,1,.002,.04)}
+function sfxHonk(){const c=actx();if(!c)return;const t=c.currentTime+.01,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;lp.connect(SND.out);const x=tone('sawtooth',330,t,.32,.16,lp,.01,0,.1);x.frequency.linearRampToValueAtTime(250,t+.32);tone('square',165,t,.32,.06,lp,.01,0,.1)}
+
+/* --- 오션 웨이브 --- */
+function waveD(cx,base,w,h){if(h<3)return '';return `M${cx-w} ${base}C${cx-w*.55} ${base-h*.15} ${cx-w*.15} ${base-h*1.02} ${cx+w*.22} ${base-h}C${cx+w*.5} ${base-h*.98} ${cx+w*.64} ${base-h*.8} ${cx+w*.5} ${base-h*.66}C${cx+w*.42} ${base-h*.58} ${cx+w*.31} ${base-h*.64} ${cx+w*.34} ${base-h*.76}C${cx+w*.2} ${base-h*.6} ${cx+w*.28} ${base-h*.3} ${cx+w*.66} ${base}Z`}
+const FX={};
+FX.wave={
+  init(){if(this._p)return;const g=LY('Back');this._g=g;this._p=[mk('path',{fill:'url(#wv1)'},g),mk('path',{fill:'url(#wv2)',opacity:.95},g),mk('path',{fill:'url(#wv3)',opacity:.9},g)];
+    this._f=mk('path',{fill:'none',stroke:'#ffffff','stroke-width':6,'stroke-linecap':'round','stroke-dasharray':'1 11',opacity:.95},g);this._f2=mk('path',{fill:'none',stroke:'#e8fbff','stroke-width':3,opacity:.8},g);
+    this._d=[];for(let i=0;i<30;i++)this._d.push(mk('circle',{r:3,fill:i%3?'#dff7ff':'#ffffff',opacity:0},g))},
+  draw(cx,base,w,h,ph,op=1){const L=[[1.18,1.08,-18],[1,1,0],[.8,.86,16]];
+    this._p.forEach((e,i)=>{const [sw,sh,dx]=L[i];e.setAttribute('d',waveD(cx+dx+Math.sin(ph+i)*7,base,w*sw,h*sh+Math.sin(ph*1.3+i*2)*7))});
+    this._f.setAttribute('d',h>8?`M${cx-w*.25} ${base-h*.93}C${cx} ${base-h*1.07} ${cx+w*.42} ${base-h*1.03} ${cx+w*.54} ${base-h*.7}`:'');
+    this._f2.setAttribute('d',h>8?`M${cx-w*.9} ${base-h*.1}C${cx-w*.5} ${base-h*.3} ${cx-w*.1} ${base-h*.75} ${cx+w*.2} ${base-h*.92}`:'');
+    this._d.forEach((d,i)=>{const a=ph*1.6+i*2.1,r=8+(i%6)*7;d.setAttribute('cx',(cx+w*(.05+(i%5)*.12)+Math.cos(a)*r).toFixed(1));d.setAttribute('cy',(base-h*1.02-Math.abs(Math.sin(a))*r*1.3).toFixed(1));d.setAttribute('r',(1.5+i%4).toFixed(1));d.setAttribute('opacity',h>30?.9:0)});
+    this._g.style.opacity=op},
+  async charge(){this.init();sfxWave();await tween(1350,u=>this.draw(240+40*u,512,230,290*easeOut(u),u*14),x=>x)},
+  run(t){this.draw(280+30*t,512,230,290+14*Math.sin(t*6),14+t*5)},
+  fly(t,x,y,s){this.draw(lerp(310,x-30,t),lerp(512,y+80*s,t),230*lerp(1,.5,t),lerp(300,150,t),19+t*9,1)},
+  async hit(goal,tx,ty){sfxSplash();ringC(tx,ty,'#9fe6ff',150,10);burst('Top',34,tx,ty,{fill:'#dff7ff',r:4,v:220,grav:260,up:120,life:900});burst('Top',16,tx,ty,{fill:'#5fc3ff',r:6,v:150,grav:200,up:80,life:800});fade(this._g,450)}
+};
+
+/* --- 아이스 크리미널 --- */
+FX.ice={
+  init(){if(this._sn)return;const sky=LY('Sky'),top=LY('Top');this._sn=[];for(let i=0;i<54;i++){const e=mk('path',{d:'M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-2-5.4L0-3.6L2-5.4M-2 5.4L0 3.6L2 5.4',stroke:'#ffffff','stroke-width':1.5,'stroke-linecap':'round',fill:'none',opacity:.9},sky);this._sn.push({e,x:rr(0,800),y:rr(-40,520),v:rr(30,90),s:rr(.6,1.6),ph:rr(0,6)})}
+    this._fr=mk('path',{fill:'#e9fbff','fill-opacity':.72,stroke:'#ffffff','stroke-width':2},LY('Back'));this._jag=Array.from({length:28},()=>rr(.75,1.25));
+    this._sh=[];for(let i=0;i<7;i++)this._sh.push(mk('path',{d:'M0 0L5-14L0-30L-5-14Z',fill:'url(#iceShard)',stroke:'#ffffff','stroke-width':1},top));
+    let t0=performance.now();this._stop=loop(n=>{const dt=Math.min(.05,(n-t0)/1000);t0=n;this._sn.forEach(f=>{f.y+=f.v*dt;f.ph+=dt*2;if(f.y>530){f.y=-20;f.x=rr(0,800)}tf(f.e,f.x+Math.sin(f.ph)*10,f.y,f.ph*40,f.s)})})},
+  frost(u){const cx=372,cy=480,rx=lerp(10,200,u),ry=rx*.2;let d='';this._jag.forEach((j,i)=>{const a=i/this._jag.length*Math.PI*2;d+=(i?'L':'M')+(cx+Math.cos(a)*rx*j).toFixed(1)+' '+(cy+Math.sin(a)*ry*j).toFixed(1)});this._fr.setAttribute('d',d+'Z')},
+  shards(x,y,s,u,spin=0){this._sh.forEach((e,i)=>tf(e,x,y,i/this._sh.length*360+spin,s*u*1.1))},
+  async charge(){this.init();sfxIce();await tween(1350,u=>{this.frost(easeOut(u));this.shards(400,455,1,easeOut(u),u*60);ballFire(true,400,455,1+.1*Math.sin(u*20))})},
+  run(t){this.shards(400,455,1,1,60+t*90)},
+  fly(t,x,y,s){this.shards(x,y,s,1,150+t*400)},
+  async hit(goal,tx,ty){sfxShatter();this._sh.forEach(e=>e.remove());this._sh=[];ringC(tx,ty,'#e6fbff',170,10);
+    burst('Top',22,tx,ty,{shape:g=>mk('path',{d:'M0 0L4-10L0-22L-4-10Z',fill:'url(#iceShard)',stroke:'#fff','stroke-width':.8},g),v:230,grav:220,life:950});
+    burst('Top',18,tx,ty,{shape:g=>sparkle(g,'#ffffff'),v:160,life:800});
+    if(goal){const g=LY('Goal'),fz=mk('g',{opacity:0},g);mk('path',{d:'M262 222H538V318H262Z',fill:'#dff6ff','fill-opacity':.55},fz);
+      let d='';for(let i=0;i<16;i++){const x=rr(270,530),y=rr(228,312),l=rr(10,26);for(let k=0;k<3;k++){const a=k*Math.PI/3;d+=`M${(x-Math.cos(a)*l).toFixed(0)} ${(y-Math.sin(a)*l).toFixed(0)}L${(x+Math.cos(a)*l).toFixed(0)} ${(y+Math.sin(a)*l).toFixed(0)}`}}
+      mk('path',{d,stroke:'#ffffff','stroke-width':2,opacity:.9},fz);tween(400,t=>fz.setAttribute('opacity',t.toFixed(2)))}}
+};
+
+/* --- 포탈슛 --- */
+function portal(x,y,r){const g=mk('g',{},LY('Back'));mk('ellipse',{cx:0,cy:0,rx:r*1.6,ry:r*2,fill:'url(#gPortal)'},g);mk('ellipse',{cx:0,cy:0,rx:r*.64,ry:r*.98,fill:'#0b0320'},g);
+  const a=mk('ellipse',{cx:0,cy:0,rx:r*.72,ry:r*1.06,fill:'none',stroke:'#d6b3ff','stroke-width':4,'stroke-dasharray':'16 9'},g),b=mk('ellipse',{cx:0,cy:0,rx:r*.86,ry:r*1.22,fill:'none',stroke:'#6a4bff','stroke-width':2.5,'stroke-dasharray':'5 11'},g);
+  const sw=mk('path',{d:`M${-r*.4} 0C${-r*.4} ${-r*.6} ${r*.4} ${-r*.6} ${r*.3} 0C${r*.2} ${r*.4} ${-r*.2} ${r*.4} ${-r*.15} ${r*.05}`,fill:'none',stroke:'#b27bff','stroke-width':2.5,opacity:.8},g);
+  const P={g,x,y,r,s:0,a,b,sw,ph:rr(0,9)};tf(g,x,y,0,0);return P}
+FX.portal={
+  async charge(tx,ty){const pts=[[400,446,30],[265,392,30],[548,330,26],[lerp(400,tx,.75),ty+34,22]];this._P=pts.map(p=>portal(...p));
+    this._stop=loop(n=>this._P.forEach(P=>{P.ph+=.016;P.a.setAttribute('stroke-dashoffset',(P.ph*60).toFixed(1));P.b.setAttribute('stroke-dashoffset',(-P.ph*90).toFixed(1));P.sw.setAttribute('transform',`rotate(${(P.ph*240).toFixed(0)})`);tf(P.g,P.x,P.y,0,P.s*(1+Math.sin(P.ph*5)*.04))}));
+    for(let i=0;i<this._P.length;i++){const P=this._P[i];sfxWarp();tween(320,t=>{P.s=t<.7?t/.7*1.15:lerp(1.15,1,(t-.7)/.3)});await wait(260)}
+    burst('Top',14,400,446,{fill:'#d6b3ff',r:3,v:90,life:700});await wait(250)},
+  path(t,tx,ty){const P=this._P,seg=[[400,455],[P[1].x,P[1].y],null,[P[2].x,P[2].y],[P[3].x,P[3].y],[tx,ty]];
+    // 0~.28: 공 → 포탈1, 순간이동, .32~.62: 포탈2 → 포탈3, .62~1: 포탈3 → 목표
+    if(t<.28){const u=t/.28;return [lerp(400,P[1].x,u),lerp(455,P[1].y,u),u>.85]}
+    if(t<.34){if(!this._tp){this._tp=1;sfxZap();ringC(P[1].x,P[1].y,'#d6b3ff',60,6,300);ringC(P[2].x,P[2].y,'#d6b3ff',60,6,300)}return [P[2].x,P[2].y,true]}
+    if(t<.66){const u=(t-.34)/.32;return [lerp(P[2].x,P[3].x,u),lerp(P[2].y,P[3].y,u),false]}
+    if(!this._tp2){this._tp2=1;sfxZap();ringC(P[3].x,P[3].y,'#d6b3ff',50,5,300)}
+    const u=(t-.66)/.34;return [lerp(P[3].x,tx,u),lerp(P[3].y,ty,u),false]},
+  async hit(goal,tx,ty){ringC(tx,ty,'#b27bff',160,10);ringC(tx,ty,'#ffffff',90,5,420);burst('Top',20,tx,ty,{shape:g=>sparkle(g,'#e2c6ff'),v:170,life:800});
+    this._P.forEach(P=>tween(300,t=>{P.s=1-t}))}
+};
+
+/* --- 유성블레이드 --- */
+FX.meteor={
+  async charge(){const sky=LY('Sky');this._bg=mk('rect',{width:800,height:520,fill:'url(#space)',opacity:0},sky);
+    mk('circle',{cx:180,cy:120,r:160,fill:'url(#nebula)',opacity:.8},sky);mk('circle',{cx:640,cy:90,r:130,fill:'url(#nebula2)',opacity:.8},sky);
+    this._st=[];for(let i=0;i<80;i++)this._st.push({e:mk('circle',{cx:rr(0,800),cy:rr(0,340),r:rr(.6,2.2),fill:'#ffffff'},sky),ph:rr(0,9),sp:rr(2,6)});
+    this._mt=[];for(let i=0;i<6;i++)this._mt.push({e:mk('line',{stroke:'url(#mtail)','stroke-width':rr(2,4),'stroke-linecap':'round'},sky),x:rr(100,900),y:rr(-200,100),v:rr(500,900)});
+    const top=LY('Top');this._bl=[mk('path',{d:'M-30 0A30 30 0 0 1 30 0A24 20 0 0 0 -30 0Z',fill:'#e6ecff',opacity:.9},top),mk('path',{d:'M-30 0A30 30 0 0 1 30 0A24 20 0 0 0 -30 0Z',fill:'#b9a6ff',opacity:.85},top)];
+    this._H=[];this._tail=mk('path',{fill:'#ffffff',opacity:.85},top);this._tail2=mk('path',{fill:'#8a6cff',opacity:.45},top);top.insertBefore(this._tail2,top.firstChild);top.insertBefore(this._tail,this._tail2.nextSibling);
+    let t0=performance.now();this._stop=loop(n=>{const dt=Math.min(.05,(n-t0)/1000);t0=n;this._st.forEach(s=>{s.ph+=dt*s.sp;s.e.setAttribute('opacity',(.35+.65*Math.abs(Math.sin(s.ph))).toFixed(2))});
+      this._mt.forEach(m=>{m.x-=m.v*dt*.8;m.y+=m.v*dt*.45;if(m.y>380){m.x=rr(300,1000);m.y=rr(-200,0)}m.e.setAttribute('x1',m.x.toFixed(0));m.e.setAttribute('y1',m.y.toFixed(0));m.e.setAttribute('x2',(m.x+120).toFixed(0));m.e.setAttribute('y2',(m.y-68).toFixed(0))})});
+    sfxStar();await tween(1350,u=>{this._bg.setAttribute('opacity',(.75*Math.min(1,u*2)).toFixed(2));this.blades(400,455,1,u*720,easeOut(u));ballFire(true,400,455,1.1+.1*Math.sin(u*30))})},
+  blades(x,y,s,rot,u=1){this._bl.forEach((e,i)=>tf(e,x,y,rot+i*180,s*u*1.15,s*u*.55))},
+  run(t){this.blades(400,455,1,720+t*500)},
+  fly(t,x,y,s){if(!this._wh){this._wh=1;sfxWhistle()}this.blades(x,y,s,1220+t*1500);this._H.push([x,y,s]);const H=this._H.slice(-14);if(H.length<2)return;
+    const mkTail=(wm)=>{let L='',Rr='';for(let i=0;i<H.length;i++){const [hx,hy,hs]=H[i],p=H[Math.max(0,i-1)],n=H[Math.min(H.length-1,i+1)],dx=n[0]-p[0],dy=n[1]-p[1],len=Math.hypot(dx,dy)||1,w=wm*hs*(i/(H.length-1));
+      L+=(i?'L':'M')+(hx-dy/len*w).toFixed(1)+' '+(hy+dx/len*w).toFixed(1);Rr=`L${(hx+dy/len*w).toFixed(1)} ${(hy-dx/len*w).toFixed(1)}`+Rr}return L+Rr+'Z'};
+    this._tail.setAttribute('d',mkTail(12));this._tail2.setAttribute('d',mkTail(26))},
+  async hit(goal,tx,ty){sfxBoom();sfxStar();whiteFlash();rays('Top',tx,ty,16,'#e6ecff',150,4);ringC(tx,ty,'#c9d8ff',190,12);burst('Top',24,tx,ty,{shape:g=>sparkle(g,rnd(['#ffffff','#c9b8ff','#9fd8ff'])),v:200,life:900});
+    [this._tail,this._tail2,...this._bl].forEach(e=>fade(e,300))}
+};
+
+/* --- 폭렬스톰 --- */
+function flamePath(pts,amp){let d='';pts.forEach(([x,y,up],i)=>{const j=up?rr(.4,1)*amp:rr(-.3,.3)*amp*.4;d+=(i?'L':'M')+x.toFixed(1)+' '+(y-j).toFixed(1)});return d+'Z'}
+FX.inferno={
+  init(){const g=mk('g',{},LY('Back'));this._g=g;this._glow=mk('ellipse',{cx:0,cy:-170,rx:190,ry:230,fill:'url(#fire)',opacity:.55},g);
+    this._body=mk('path',{fill:'url(#gTitan)'},g);this._head=mk('path',{fill:'url(#gTitan)'},g);this._arm=mk('path',{fill:'url(#gTitan)'},g);
+    this._core=mk('ellipse',{cx:0,cy:-160,rx:42,ry:64,fill:'#fff3b0',opacity:.55},g);
+    this._eyes=mk('path',{d:'M-22-262L-8-256L-22-252ZM22-262L8-256L22-252Z',fill:'#ffffff'},g);mk('path',{d:'M-14-236Q0-226 14-236',stroke:'#fff3b0','stroke-width':4,fill:'none','stroke-linecap':'round'},g);
+    this._fist=mk('g',{},g);mk('ellipse',{cx:0,cy:0,rx:46,ry:40,fill:'url(#gTitan)'},this._fist);mk('path',{d:'M-30-14H26M-30 2H28M-28 16H22',stroke:'#ffe9a0','stroke-width':4,'stroke-linecap':'round',opacity:.85},this._fist);
+    this._em=[];for(let i=0;i<34;i++)this._em.push({e:mk('circle',{r:rr(1.5,4),fill:rnd(['#ffd23a','#ff8a2a','#fff3b0'])},LY('Back')),x:rr(60,520),y:rr(200,520),v:rr(40,120)});
+    this._fx=[150,-210];let t0=performance.now();
+    this._stop=loop(n=>{const dt=Math.min(.05,(n-t0)/1000);t0=n;
+      this._body.setAttribute('d',flamePath([[-120,-10,0],[-140,-120,1],[-118,-190,1],[-70,-215,1],[70,-215,1],[118,-190,1],[140,-120,1],[120,-10,0],[60,20,1],[0,10,1],[-60,20,1]],26));
+      this._head.setAttribute('d',flamePath([[-44,-218,0],[-52,-262,1],[-38,-300,1],[-14,-322,1],[10,-336,1],[34,-310,1],[52,-268,1],[44,-218,0]],22));
+      const [fx,fy]=this._fx;this._arm.setAttribute('d',flamePath([[100,-200,1],[130,-170,1],[fx+20,fy+18,1],[fx-10,fy+34,0],[96,-130,0]],14));tf(this._fist,fx,fy,0,1);
+      this._em.forEach(m=>{m.y-=m.v*dt;if(m.y<120){m.y=rr(420,520);m.x=rr(60,520)}m.e.setAttribute('cx',(m.x+Math.sin(m.y/30)*8).toFixed(1));m.e.setAttribute('cy',m.y.toFixed(1));m.e.setAttribute('opacity',Math.min(1,(m.y-120)/200).toFixed(2))})})},
+  async charge(){this.init();sfxRoar();sfxFlame();later(sfxRoar,600);await tween(1350,u=>{tf(this._g,250,515+lerp(300,0,easeOut(u)),0,.95);this._g.style.opacity=Math.min(1,u*1.6);this._fx=[lerp(150,175,u),lerp(-200,-250,u)]})},
+  run(t){this._fx=[lerp(175,215,t),lerp(-250,-300,t)]},
+  kick(){tween(130,t=>{this._fx=[lerp(215,300,t),lerp(-300,-80,t)]}).then(()=>{sfxBoom();ringC(400,440,'#ffb02e',120,12);burst('Top',20,400,450,{fill:'#ffb02e',r:5,v:200,life:600})})},
+  fly(t,x,y,s){if(Math.random()<.7)burst('Top',2,x,y,{fill:rnd(['#ffd23a','#ff6a1c','#ff3b1c']),r:7*s+3,v:60,life:500,grow:.8})},
+  async hit(goal,tx,ty){sfxBoom();later(sfxBoom,120);whiteFlash();ringC(tx,ty,'#ffd23a',210,16);ringC(tx,ty,'#ff4a1c',150,12,640);rays('Top',tx,ty,12,'#ffcf3a',160,6);
+    burst('Top',40,tx,ty,{fill:'#ff8a2a',r:6,v:260,grav:120,life:1000,grow:.4});fade(this._g,600)}
+};
+
+/* --- 무적 덩쿨 --- */
+FX.vine={
+  async charge(){this._sp=[];const g=LY('Goal');for(let i=0;i<7;i++){const x=260+i*46;this._sp.push(mk('path',{d:`M${x} 334Q${x-6} 322 ${x+4} 314`,stroke:'#5fb83a','stroke-width':4,fill:'none','stroke-linecap':'round',opacity:0},g))}
+    sfxCreak();await tween(600,t=>this._sp.forEach(e=>e.setAttribute('opacity',t.toFixed(2))))},
+  raise(zone){const [x,w]=zoneOf(zone),n=zone?3:6,g=mk('g',{},LY('Goal'));this._g=g;(this._sp||[]).forEach(e=>e.remove());sfxCreak();
+    const vines=[];for(let i=0;i<n;i++){const x0=x+w*(i+.5)/n,s=i%2?1:-1,d=`M${x0} 338C${x0+s*48} 300 ${x0-s*44} 262 ${x0+s*30} 228C${x0+s*52} 200 ${x0+s*12} 186 ${x0-s*6} 204C${x0-s*16} 214 ${x0-s*2} 222 ${x0+s*8} 214`;vines.push(d)}
+    const cross=[`M${x-6} 300C${x+w*.25} 280 ${x+w*.5} 318 ${x+w*.75} 290S${x+w+10} 300 ${x+w+6} 296`,`M${x-4} 252C${x+w*.3} 236 ${x+w*.55} 270 ${x+w*.8} 244S${x+w+8} 250 ${x+w+4} 246`];
+    const paths=[];[...vines,...cross].forEach((d,i)=>{const big=i<n;[[big?18:12,'#1f4d14'],[big?11:7,'url(#vineG)'],[big?3:2,'#a8e872']].forEach(([sw,col])=>paths.push(mk('path',{d,stroke:col,'stroke-width':sw,fill:'none','stroke-linecap':'round'},g)))});
+    paths.forEach(p=>{const L=p.getTotalLength();p._L=L;p.setAttribute('stroke-dasharray',L);p.setAttribute('stroke-dashoffset',L)});
+    const leaves=[];[...vines,...cross].forEach((d,i)=>{const ref=paths[i*3],L=ref._L;for(let k=1;k<6;k++){const pt=ref.getPointAtLength(L*k/6),pt2=ref.getPointAtLength(Math.min(L,L*k/6+2)),ang=Math.atan2(pt2.y-pt.y,pt2.x-pt.x)*180/Math.PI+(k%2?50:-50);
+      const e=mk('path',{d:'M0 0C6-10 18-11 26 0C18 11 6 10 0 0Z',fill:'url(#leafG)',stroke:'#2a6b17','stroke-width':1},g);leaves.push({e,x:pt.x,y:pt.y,a:ang,at:k/6});tf(e,pt.x,pt.y,ang,0)}
+      if(i<n){const top=ref.getPointAtLength(L*.62);const fl=mk('g',{},g);for(let p=0;p<5;p++)mk('ellipse',{cx:Math.cos(p*1.256)*6,cy:Math.sin(p*1.256)*6,rx:5,ry:5,fill:'#ff8fc8'},fl);mk('circle',{cx:0,cy:0,r:3.5,fill:'#ffe066'},fl);leaves.push({e:fl,x:top.x,y:top.y,a:0,at:.7,fl:1});tf(fl,top.x,top.y,0,0)}});
+    this._paths=paths;this._leaves=leaves;
+    return tween(420,t=>{paths.forEach(p=>p.setAttribute('stroke-dashoffset',(p._L*(1-t)).toFixed(1)));leaves.forEach(l=>tf(l.e,l.x,l.y,l.a,t>l.at?Math.min(1,(t-l.at)*4)*(l.fl?1:.8):0))},easeOut)},
+  async hit(tx,ty){sfxThud();sfxCreak();ringC(tx,ty,'#9fe06a',150,10);burst('Top',22,tx,ty,{shape:g=>mk('path',{d:'M0 0C5-8 14-9 20 0C14 9 5 8 0 0Z',fill:'url(#leafG)'},g),v:180,grav:160,life:1000});
+    const g=this._g;tween(500,t=>g.setAttribute('transform',`translate(${(Math.sin(t*40)*5*(1-t)).toFixed(1)} 0)`))}
+};
+
+/* --- 가디언 골렘 (오리지널) --- */
+FX.golem={
+  async charge(){const g=LY('Goal');this._cr=mk('path',{d:'M250 334L280 326L300 336L340 324L370 336L410 326L450 336L490 324L520 334L550 328',stroke:'#5ff0d6','stroke-width':3,fill:'none',filter:'url(#glow)',opacity:0},g);
+    sfxRumble();dust(250,300,330);await tween(700,t=>this._cr.setAttribute('opacity',(t*(.6+.4*Math.sin(t*30))).toFixed(2)))},
+  raise(zone){const [x,w]=zoneOf(zone),cx=x+w/2,sc=zone?.45:1,wrap=mk('g',{'clip-path':'url(#groundClip)'},LY('Goal')),g=mk('g',{},wrap);this._g=g;this._wrap=wrap;
+    mk('ellipse',{cx:0,cy:-120,rx:160,ry:150,fill:'url(#gTeal)',opacity:.45},g);
+    mk('path',{d:'M-96 0L-118-118L-78-172H78L118-118L96 0Z',fill:'url(#stoneG)',stroke:'#2a3034','stroke-width':4,'stroke-linejoin':'round'},g);
+    mk('path',{d:'M-34-170L-42-216L-20-236H20L42-216L34-170Z',fill:'url(#stoneG)',stroke:'#2a3034','stroke-width':4,'stroke-linejoin':'round'},g);
+    mk('path',{d:'M-26-208H-8V-198H-26ZM8-208H26V-198H8Z',fill:'#7dfff0',filter:'url(#glow)'},g);
+    this._rune=mk('path',{d:'M0-150L22-112L-22-112ZM0-140V-90M-30-80H30',stroke:'#5ff0d6','stroke-width':4,fill:'none','stroke-linejoin':'round',filter:'url(#glow)'},g);
+    mk('path',{d:'M-80-60L-50-74L-58-30M60-150L40-128M70-40L88-20',stroke:'#3b4246','stroke-width':3,fill:'none'},g);
+    [28,-28].forEach(a=>{const arm=mk('g',{transform:`translate(0 -112) rotate(${a})`},g);mk('rect',{x:-150,y:-26,width:300,height:52,rx:22,fill:'#69737a',stroke:'#2a3034','stroke-width':4},arm);mk('rect',{x:a>0?118:-168,y:-34,width:50,height:68,rx:16,fill:'#7d878e',stroke:'#2a3034','stroke-width':4},arm);mk('path',{d:'M-90-8H70',stroke:'#5ff0d6','stroke-width':3,opacity:.8,filter:'url(#glow)'},arm)});
+    sfxRumble();dust(x,w,334);
+    return tween(420,t=>tf(g,cx+Math.sin(t*50)*3*(1-t),334+lerp(260,0,easeOut(t)),0,sc),x=>x)},
+  async hit(tx,ty){sfxThud();sfxBoom();ringC(tx,ty,'#5ff0d6',160,10);this._rune.setAttribute('stroke','#ffffff');later(()=>this._rune&&this._rune.setAttribute('stroke','#5ff0d6'),300);
+    burst('Top',18,tx,ty,{shape:g=>mk('path',{d:`M0 0L${rr(4,9)} ${rr(-8,-3)}L${rr(6,12)} ${rr(3,8)}L${rr(-4,2)} ${rr(6,10)}Z`,fill:rnd(['#8a949a','#6b7378','#a5adb2'])},g),v:200,grav:300,life:900})}
+};
+
+/* --- 무한의 손 --- */
+const HAND='M-22 30C-26 10-26-6-24-14L-24-44C-24-52-14-52-14-44L-14-20L-12-58C-12-66-2-66-2-58L-1-22L2-62C2-70 12-70 12-62L12-22L14-52C14-60 24-60 24-52L24-6L34-22C38-30 48-26 44-16L30 18C24 32 10 40-4 40C-14 40-20 36-22 30Z';
+FX.hands={
+  async charge(){const sky=LY('Sky');this._ring=mk('circle',{cx:400,cy:250,r:120,fill:'none',stroke:'#ffe066','stroke-width':3,'stroke-dasharray':'3 9',opacity:.8,filter:'url(#glow)'},sky);
+    this._ring2=mk('circle',{cx:400,cy:250,r:96,fill:'url(#gHandHalo)',opacity:.7},sky);sky.insertBefore(this._ring2,this._ring);
+    this._H=[];for(let i=0;i<8;i++){const a=(-170+i*(160/7))*Math.PI/180,x=400+Math.cos(a)*132,y=262+Math.sin(a)*122,rot=a*180/Math.PI+90,e=mk('path',{d:HAND,fill:'url(#gHand)',stroke:'#fff6c2','stroke-width':2,filter:'url(#glow)'},sky);this._H.push({e,x,y,rot,s:0})}
+    let r0=0;this._stop=loop(()=>{r0+=.6;this._ring.setAttribute('transform',`rotate(${r0.toFixed(1)} 400 250)`);this._H.forEach((h,i)=>tf(h.e,h.x,h.y+Math.sin(r0/14+i)*3,h.rot,h.s))});
+    sfxChoir();for(let i=0;i<8;i++){const h=this._H[i];tween(220,t=>{h.s=t*.72});await wait(120)}},
+  raise(zone){const [x,w]=zoneOf(zone),goal=LY('Goal'),cols=zone?2:4,rows=zone?4:2,T=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)T.push([x+w*(c+.5)/cols,232+(r+.5)*(96/rows),zone?.5:.82]);
+    this._H.forEach(h=>goal.appendChild(h.e));const S=this._H.map(h=>({...h}));
+    return tween(300,t=>this._H.forEach((h,i)=>{const [tx2,ty2,s2]=T[i];h.x=lerp(S[i].x,tx2,t);h.y=lerp(S[i].y,ty2,t);h.rot=lerp(S[i].rot,0,t);h.s=lerp(S[i].s,s2,t)}),easeOut)},
+  async hit(tx,ty){let best=this._H[0],bd=1e9;this._H.forEach(h=>{const d=Math.hypot(h.x-tx,h.y-ty);if(d<bd){bd=d;best=h}});const s0=best.s;
+    tween(300,t=>{best.s=s0*(1+.35*Math.sin(t*Math.PI))});sfxChoir();sfxShield();ringC(tx,ty,'#ffe066',170,10);burst('Top',20,tx,ty,{shape:g=>sparkle(g,'#fff3a6'),v:180,life:850})}
+};
+
+/* --- 미러월드 --- */
+FX.mirror={
+  async charge(){const sky=LY('Sky');this._tw=[];for(let i=0;i<16;i++)this._tw.push({e:sparkle(sky,'#f4fbff'),x:rr(240,560),y:rr(200,330),ph:rr(0,6)});
+    this._stop=loop(()=>this._tw.forEach(s=>{s.ph+=.08;tf(s.e,s.x,s.y,s.ph*30,Math.max(0,Math.sin(s.ph))*.9)}));sfxGlass();await wait(300)},
+  raise(zone){const [x,w]=zoneOf(zone),X=x-6,W=w+12,top=196,bot=334,g=mk('g',{opacity:0},LY('Goal'));this._g=g;this._z=[X,W];
+    const arch=`M${X} ${bot}V${top+30}Q${X} ${top} ${X+W/2} ${top-14}Q${X+W} ${top} ${X+W} ${top+30}V${bot}Z`;
+    const id='mclip'+Math.floor(Math.random()*1e6),cp=mk('clipPath',{id},g);mk('path',{d:arch},cp);
+    mk('path',{d:arch,fill:'url(#mirrorG)'},g);const sh=mk('g',{'clip-path':`url(#${id})`},g);const band=mk('path',{d:'M-60 0L-20 0L-140 220L-180 220Z',fill:'#ffffff',opacity:.55},sh),band2=mk('path',{d:'M-6 0L6 0L-114 220L-126 220Z',fill:'#ffffff',opacity:.7},sh);
+    mk('path',{d:arch,fill:'none',stroke:'url(#frameG)','stroke-width':13},g);mk('path',{d:arch,fill:'none',stroke:'#7a520a','stroke-width':2},g);
+    const cr=mk('g',{transform:`translate(${X+W/2} ${top-14})`},g);mk('path',{d:'M-30 0C-24-18-8-22 0-10C8-22 24-18 30 0C18-6 8-4 0 6C-8-4-18-6-30 0Z',fill:'url(#frameG)',stroke:'#7a520a','stroke-width':1.5},cr);mk('circle',{cx:0,cy:-6,r:6,fill:'#ff5a8a',stroke:'#7a520a','stroke-width':1.5},cr);
+    [[X,bot],[X+W,bot],[X,top+30],[X+W,top+30]].forEach(([cx,cy])=>mk('circle',{cx,cy,r:8,fill:'url(#frameG)',stroke:'#7a520a','stroke-width':1.5},g));
+    this._ripple=mk('g',{},g);let p=0;this._stop2=loop(()=>{p=(p+5)%(W+260);tf(band,X+p,top-20,0,1);tf(band2,X+p,top-20,0,1)});
+    sfxGlass();return tween(320,t=>{g.setAttribute('opacity',t.toFixed(2));g.setAttribute('transform',`translate(${X+W/2} ${bot}) scale(${lerp(.6,1,easeOut(t)).toFixed(3)} ${lerp(.2,1,easeOut(t)).toFixed(3)}) translate(${-(X+W/2)} ${-bot})`)})},
+  async hit(tx,ty){sfxPing();for(let i=0;i<3;i++)later(()=>{const e=mk('ellipse',{cx:tx,cy:ty,rx:4,ry:3,fill:'none',stroke:'#ffffff','stroke-width':3},this._ripple);tween(600,t=>{e.setAttribute('rx',(4+70*t).toFixed(1));e.setAttribute('ry',(3+40*t).toFixed(1));e.setAttribute('opacity',(1-t).toFixed(2))}).then(()=>e.remove())},i*120);
+    burst('Top',18,tx,ty,{shape:g=>sparkle(g,'#ffffff'),v:150,life:800});rays('Top',tx,ty,10,'#f4fbff',110,3);return {mirror:true}}
+};
+
+/* --- 그랜드 서커스 --- */
+function clown(g,cA,cB){const c=mk('g',{},g);
+  mk('path',{d:'M0 0L-10-4L10-8L-10-12L10-16L-10-20L0-24',stroke:'#c9ced3','stroke-width':3,fill:'none','stroke-linejoin':'round'},c);
+  mk('path',{d:'M-26-24L-30-74H0V-24Z',fill:cA},c);mk('path',{d:'M0-24V-74H30L26-24Z',fill:cB},c);
+  mk('path',{d:'M-14-34L-8-44L-2-34L-8-24ZM8-56L14-66L20-56L14-46Z',fill:cB},c);mk('path',{d:'M8-34L14-44L20-34L14-24ZM-14-56L-8-66L-2-56L-8-46Z',fill:cA},c);
+  mk('circle',{cx:0,cy:-40,r:3.5,fill:'#ffe066',stroke:'#7a5a00','stroke-width':1},c);mk('circle',{cx:0,cy:-56,r:3.5,fill:'#ffe066',stroke:'#7a5a00','stroke-width':1},c);
+  mk('path',{d:'M-22-34L-44-92M22-34L44-92',stroke:cA,'stroke-width':9,'stroke-linecap':'round'},c);
+  mk('circle',{cx:-44,cy:-96,r:8,fill:'#ffffff',stroke:'#333','stroke-width':1.5},c);mk('circle',{cx:44,cy:-96,r:8,fill:'#ffffff',stroke:'#333','stroke-width':1.5},c);
+  mk('path',{d:'M-24-76L-18-84L-12-76L-6-84L0-76L6-84L12-76L18-84L24-76L18-70L-18-70Z',fill:'#ffffff',stroke:'#555','stroke-width':1.2},c);
+  mk('circle',{cx:0,cy:-96,r:16,fill:'#fff7ee',stroke:'#555','stroke-width':1.2},c);
+  mk('path',{d:'M-9-102L-5-98M-1-102L-5-98M1-102L5-98M9-102L5-98',stroke:'#333','stroke-width':1.6,'stroke-linecap':'round'},c);
+  mk('path',{d:'M-8-89Q0-82 8-89',stroke:'#e0393e','stroke-width':2.5,fill:'none','stroke-linecap':'round'},c);mk('circle',{cx:0,cy:-94,r:4.2,fill:'#ff2a2a'},c);
+  mk('circle',{cx:-10,cy:-92,r:3,fill:'#ff9aa8',opacity:.7},c);mk('circle',{cx:10,cy:-92,r:3,fill:'#ff9aa8',opacity:.7},c);
+  mk('path',{d:'M-16-108C-28-118-36-128-40-138C-26-132-12-126-4-112Z',fill:cA,stroke:'#333','stroke-width':1},c);mk('path',{d:'M-6-110C-6-128 0-140 0-152C4-140 8-128 6-110Z',fill:cB,stroke:'#333','stroke-width':1},c);mk('path',{d:'M16-108C28-118 36-128 40-138C26-132 12-126 4-112Z',fill:cA,stroke:'#333','stroke-width':1},c);
+  [[-40,-139],[0,-153],[40,-139]].forEach(([x,y])=>mk('circle',{cx:x,cy:y,r:4.5,fill:'#ffe066',stroke:'#7a5a00','stroke-width':1},c));
+  return c}
+FX.circus={
+  async charge(){const sky=LY('Sky');this._sp=[mk('ellipse',{cx:200,cy:420,rx:110,ry:34,fill:'url(#gHandHalo)',opacity:.9},sky),mk('ellipse',{cx:600,cy:420,rx:110,ry:34,fill:'url(#gHandHalo)',opacity:.9},sky)];
+    let p=0;this._stop=loop(()=>{p+=.03;this._sp[0].setAttribute('cx',(400+Math.sin(p)*220).toFixed(0));this._sp[1].setAttribute('cx',(400-Math.sin(p*1.3)*220).toFixed(0));this._sp.forEach((e,i)=>e.setAttribute('cy',(360+Math.cos(p*(1+i*.4))*60).toFixed(0)))});
+    sfxCircus();await wait(400)},
+  raise(zone){const [x,w]=zoneOf(zone),g=mk('g',{},LY('Goal'));this._g=g;
+    const n=Math.round(w/26);for(let i=0;i<n;i++){const sx=x+w*i/n,sw=w/n;mk('path',{d:`M${sx} 200H${sx+sw}V214Q${sx+sw/2} 236 ${sx} 214Z`,fill:i%2?'#ffffff':'#e23b3b',stroke:'#8a1a1a','stroke-width':1},g)}
+    mk('rect',{x:x-6,y:194,width:w+12,height:9,rx:4,fill:'#ffc61a',stroke:'#7a5a00','stroke-width':1},g);
+    const cols=[['#7b3fe4','#ffc61a'],['#e23b3b','#2fbf5b'],['#2a68dd','#ff8a1c']],k=zone?1:3;this._C=[];
+    for(let i=0;i<k;i++){const cx=x+w*(i+.5)/k,c=clown(g,...cols[(i+(zone?['L','C','R'].indexOf(zone):0))%3]);this._C.push({e:c,x:cx,s:zone?.7:.78});tf(c,cx,336,0,this._C[i].s,0)}
+    burst('Top',30,x+w/2,214,{shape:gg=>mk('rect',{x:-3,y:-5,width:6,height:10,fill:rnd(['#ff5a8a','#ffc61a','#2fbf5b','#2a68dd','#7b3fe4'])},gg),v:220,grav:260,up:60,life:1100});sfxHonk();
+    return tween(420,t=>this._C.forEach((c,i)=>{const u=Math.min(1,Math.max(0,t*1.4-i*.15)),b=u<.6?u/.6*1.25:lerp(1.25,1,(u-.6)/.4);tf(c.e,c.x,336,Math.sin(u*Math.PI*3)*6*(1-u),c.s,c.s*b)}))},
+  async hit(tx,ty){let best=this._C[0];this._C.forEach(c=>{if(Math.abs(c.x-tx)<Math.abs(best.x-tx))best=c});sfxHonk();sfxCircus();
+    const x0=best.x;await tween(160,t=>tf(best.e,lerp(x0,tx,t),336-30*Math.sin(t*Math.PI),lerp(0,(tx-x0)*.1,t),best.s));
+    burst('Top',30,tx,ty,{shape:gg=>mk('rect',{x:-3,y:-5,width:6,height:10,fill:rnd(['#ff5a8a','#ffc61a','#2fbf5b','#2a68dd','#7b3fe4'])},gg),v:200,grav:240,up:40,life:1000});ringC(tx,ty,'#ff5a8a',140,8);
+    return {stay:[tx,ty-4,.5]}}
+};
+/* ===== 필살기 추가 8종 ===== */
+function jag(x1,y1,x2,y2,n,amp){let s='';for(let i=0;i<=n;i++){const u=i/n,o=(i&&i<n)?rr(-amp,amp):0,dx=y2-y1,dy=x1-x2,l=Math.hypot(dx,dy)||1;s+=(i?'L':'M')+(x1+(x2-x1)*u+dx/l*o).toFixed(1)+' '+(y1+(y2-y1)*u+dy/l*o).toFixed(1)}return s}
+const confettiShape=g=>mk('rect',{x:-3,y:-5,width:6,height:10,rx:1,fill:rnd(['#b6ff3a','#ffe14a','#ff4fa3','#28d7ff','#ff8a1c','#ffffff'])},g);
+
+/* --- 소리 --- */
+function sfxShing(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;noise(t,.35,.22,o,'bandpass',5200,6,.004,.3);[2637,3951,5274].forEach((f,i)=>tone('sine',f,t,.05,.07/(i+1),o,.002,0,.6))}
+function sfxNeigh(){const c=actx();if(!c)return;const t=c.currentTime+.02,lp=c.createBiquadFilter();lp.type='bandpass';lp.frequency.value=1400;lp.Q.value=1.2;lp.connect(SND.out);
+  const s=tone('sawtooth',700,t,.9,.14,lp,.03,0,.25);s.frequency.setValueAtTime(700,t);s.frequency.linearRampToValueAtTime(1150,t+.18);s.frequency.linearRampToValueAtTime(520,t+.85);
+  const l=c.createOscillator(),lg=c.createGain();l.frequency.value=22;lg.gain.value=90;l.connect(lg);lg.connect(s.frequency);l.start(t);l.stop(t+1)}
+function sfxWings(){const c=actx();if(!c)return;const t=c.currentTime+.01;for(let i=0;i<3;i++)noise(t+i*.22,.18,.22,SND.out,'lowpass',900,.7,.05,.12)}
+function sfxSamba(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,b=.15;
+  [0,4,6,8,12,14].forEach(k=>{const s=tone('sine',k%8?95:70,t+k*b/2,.22,.5,o,.004,0,.25);s.frequency.exponentialRampToValueAtTime(45,t+k*b/2+.2)});
+  [1,2,3,5,7,9,10,11,13,15].forEach(k=>noise(t+k*b/2,.03,.18,o,'bandpass',3200,2,.001,.04));
+  [0,2,4,6].forEach(k=>tone('square',mtof(k%4?79:84),t+k*b,.06,.05,o,.003,0,.05));
+  for(let i=0;i<6;i++){const w=tone('sine',2900,t+.95+i*.06,.04,.08,o,.002,0,.02);w.frequency.setValueAtTime(i%2?2600:3100,t+.95+i*.06)}}
+function sfxHole(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out,s=tone('sine',220,t,1.3,.35,o,.2,0,.5);s.frequency.exponentialRampToValueAtTime(32,t+1.3);
+  const n=noise(t,1.3,.2,o,'lowpass',2400,.8,.3,.5);n.frequency.exponentialRampToValueAtTime(120,t+1.3)}
+function sfxSuck(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out,s=tone('triangle',900,t,.55,.18,o,.01,0,.2);s.frequency.exponentialRampToValueAtTime(60,t+.55);noise(t,.5,.18,o,'bandpass',1800,1.2,.02,.2)}
+function sfxPunch(){const c=actx();if(!c)return;const t=c.currentTime+.01,o=SND.out;noise(t,.08,.5,o,'lowpass',2500,.6,.002,.12);const s=tone('sine',150,t,.3,.7,o,.003,0,.35);s.frequency.exponentialRampToValueAtTime(38,t+.3);tone('square',mtof(55),t,.12,.08,o,.003,0,.1)}
+function sfxHex(){const c=actx();if(!c)return;const t=c.currentTime+.02,o=SND.out;for(let i=0;i<14;i++)tone('triangle',mtof(rnd([79,83,86,88,91,95])),t+i*.035,.12,.045,o,.002,0,.35);tone('sine',mtof(67),t,1,.08,o,.2,0,.6)}
+
+/* --- 스피어 스트라이크 --- */
+function spear(g){const s=mk('g',{},g);
+  mk('ellipse',{cx:0,cy:-40,rx:18,ry:90,fill:'url(#gSpearAura)'},s);
+  mk('rect',{x:-3.2,y:-96,width:6.4,height:150,rx:3,fill:'url(#spearShaft)',stroke:'#1d2a3a','stroke-width':1},s);
+  mk('path',{d:'M-14-96H14L10-90H-10Z',fill:'url(#frameG)',stroke:'#6a4a08','stroke-width':1},s);
+  mk('path',{d:'M0-160L13-118L6-100H-6L-13-118Z',fill:'url(#spearHead)',stroke:'#e9fbff','stroke-width':1.4},s);
+  mk('path',{d:'M0-156V-102',stroke:'#ffffff','stroke-width':1.6,opacity:.85},s);
+  mk('path',{d:'M-4 54L0 66L4 54Z',fill:'url(#frameG)'},s);
+  return s}
+FX.spear={
+  async charge(tx,ty){const top=LY('Top');this._S=[];const N=6;
+    for(let i=0;i<N;i++){const k=i-(N-1)/2,x=400+k*74,y=372-Math.abs(k)*-10-30+Math.abs(k)*12,e=spear(top),st=mk('line',{stroke:'#bff4ff','stroke-width':3,'stroke-linecap':'round',opacity:0},top);top.insertBefore(st,e);
+      const ang=Math.atan2(ty-y,tx-x)*180/Math.PI+90;this._S.push({e,st,x,y,ang,s:0,ox:(k*9)+rr(-4,4),oy:rr(-10,10)});}
+    this._stop=loop(()=>this._S.forEach((S,i)=>tf(S.e,S.x,S.y+Math.sin(performance.now()/160+i)*2,S.ang,S.s*.78)));
+    for(const S of this._S){sfxShing();burst('Top',8,S.x,S.y-40,{shape:g=>sparkle(g,'#dff8ff'),v:90,life:500});tween(220,t=>{S.s=t<.7?t/.7*1.2:lerp(1.2,1,(t-.7)/.3)});await wait(150)}
+    await wait(250)},
+  fly(t,x,y,s){if(!this._go){this._go=1;this._stop&&this._stop();this._S.forEach(S=>{S.sx=S.x;S.sy=S.y;S.st.setAttribute('opacity',.8)});sfxShing()}
+    const tx=this._tx,ty=this._ty;this._S.forEach((S,i)=>{const d=i%2*.08+i*.02,u=Math.max(0,Math.min(1,(t-d)/(1-d))),e=u*u*(3-2*u);
+      const px=lerp(S.sx,x+S.ox*(1-e*.6),e),py=lerp(S.sy,y+S.oy*(1-e),e),sc=lerp(.78,.34,e);S.x=px;S.y=py;
+      const a=(S.ang-90)*Math.PI/180;tf(S.e,px,py,S.ang,sc);S.st.setAttribute('x1',px.toFixed(1));S.st.setAttribute('y1',py.toFixed(1));S.st.setAttribute('x2',(px-Math.cos(a)*120*sc*e).toFixed(1));S.st.setAttribute('y2',(py-Math.sin(a)*120*sc*e).toFixed(1))})},
+  async hit(goal,tx,ty){sfxShing();sfxBoom();ringC(tx,ty,'#bff4ff',170,10);rays('Top',tx,ty,14,'#e9fbff',150,3);this._S.forEach(S=>S.st.remove());
+    if(goal){const g=LY('Goal');this._S.forEach((S,i)=>{g.appendChild(S.e);const fx=tx+(i-2.5)*16,fy=ty-6+rr(-8,8);tf(S.e,fx,fy,(i-2.5)*9,.32);burst('Top',6,fx,fy,{fill:'#ffffff',r:2.5,v:120,life:400})})}
+    else this._S.forEach(S=>{burst('Top',8,S.x,S.y,{shape:g=>mk('path',{d:'M0 0L3-8L0-16L-3-8Z',fill:'#cfe9f5'},g),v:180,grav:240,life:700});S.e.remove()})}
+};
+const _spearCharge=FX.spear.charge;FX.spear.charge=function(tx,ty){this._tx=tx;this._ty=ty;return _spearCharge.call(this,tx,ty)};
+
+/* --- 타이거 러시 (오리지널) --- */
+function tigerHead(g){const h=mk('g',{},g),R={};
+  R.aura=mk('path',{fill:'url(#fire)',opacity:.75},h);
+  [-1,1].forEach(s=>{mk('path',{d:`M${s*62}-58L${s*84}-118L${s*28}-86Z`,fill:'url(#gTiger)',stroke:'#3a1504','stroke-width':3,'stroke-linejoin':'round'},h);mk('path',{d:`M${s*60}-70L${s*74}-104L${s*40}-84Z`,fill:'#2a1208'},h)});
+  mk('path',{d:'M0-94C52-94 88-64 94-20C100 22 82 54 60 68C40 82 20 90 0 90C-20 90-40 82-60 68C-82 54-100 22-94-20C-88-64-52-94 0-94Z',fill:'url(#gTiger)',stroke:'#3a1504','stroke-width':3.5},h);
+  [-1,1].forEach(s=>mk('path',{d:`M${s*94} -6L${s*122} 8L${s*98} 18L${s*118} 34L${s*90} 40L${s*102} 60L${s*58} 60Z`,fill:'#fff4e2',stroke:'#3a1504','stroke-width':2.5,'stroke-linejoin':'round'},h));
+  mk('path',{d:'M-9-93L0-58L9-93ZM-38-88L-24-56L-18-86ZM38-88L24-56L18-86ZM-94-24L-56-12L-92-4ZM94-24L56-12L92-4ZM-96 8L-62 14L-92 24ZM96 8L62 14L92 24ZM-60-66L-44-50L-48-72ZM60-66L44-50L48-72Z',fill:'#1a0b04'},h);
+  [-1,1].forEach(s=>{mk('path',{d:`M${s*54}-30Q${s*36}-46 ${s*14}-30Q${s*36}-18 ${s*54}-30Z`,fill:'#fff59a',stroke:'#1a0b04','stroke-width':3,filter:'url(#glow)'},h);mk('ellipse',{cx:s*34,cy:-31,rx:2.6,ry:8,fill:'#1a0b04'},h);mk('path',{d:`M${s*58}-40L${s*14}-48`,stroke:'#1a0b04','stroke-width':5,'stroke-linecap':'round'},h)});
+  mk('ellipse',{cx:0,cy:32,rx:46,ry:32,fill:'#fff4e2',stroke:'#3a1504','stroke-width':2},h);
+  mk('path',{d:'M-16 4L16 4L0 20Z',fill:'#2a1208'},h);mk('path',{d:'M0 20V30',stroke:'#2a1208','stroke-width':3},h);
+  mk('path',{d:'M-32 36Q0 86 32 36Q0 52-32 36Z',fill:'#6a0d12',stroke:'#2a1208','stroke-width':2.5},h);
+  mk('path',{d:'M-24 39L-17 62L-10 42ZM24 39L17 62L10 42Z',fill:'#ffffff',stroke:'#2a1208','stroke-width':1},h);
+  [-1,1].forEach(s=>[0,1,2].forEach(k=>mk('circle',{cx:s*(22+k*7),cy:24+k*4,r:1.8,fill:'#2a1208'},h)));
+  mk('path',{d:'M0-94C52-94 88-64 94-20C100 22 82 54 60 68C40 82 20 90 0 90C-20 90-40 82-60 68C-82 54-100 22-94-20C-88-64-52-94 0-94Z',fill:'none',stroke:'#ffd23a','stroke-width':3,opacity:.85,filter:'url(#glow)'},h);
+  return [h,R]}
+FX.tiger={
+  async charge(){const [h,R]=tigerHead(LY('Back'));this._h=h;this._R=R;this._p=[400,330];this._s=0;
+    this._stop=loop(()=>{const pts=[];for(let i=0;i<22;i++){const a=i/22*Math.PI*2,r=i%2?118:142;pts.push([Math.cos(a)*r*rr(.92,1.08),Math.sin(a)*r*.95*rr(.92,1.08),0])}R.aura.setAttribute('d',flamePath(pts,0));tf(h,this._p[0],this._p[1],Math.sin(performance.now()/90)*1.2,this._s)});
+    sfxRoar();sfxFlame();await tween(700,t=>{this._s=easeOut(t)*.95});shake();later(sfxRoar,250);
+    rays('Top',400,330,14,'#ffb02e',190,5);await wait(650)},
+  run(t){this._p=[400,lerp(330,350,t)]},
+  fly(t,x,y,s){this._p=[x,y-34*s];this._s=.95*lerp(1,.38,t);if(Math.random()<.8)burst('Top',2,x+rr(-30,30)*s,y,{fill:rnd(['#ffd23a','#ff8a1c']),r:6*s+2,v:70,life:420,grow:.6})},
+  async hit(goal,tx,ty){sfxRoar();sfxBoom();whiteFlash();ringC(tx,ty,'#ffb02e',190,14);
+    const g=LY('Top');for(let i=0;i<3;i++){const x0=tx-60+i*30,p=mk('path',{d:`M${x0} ${ty-60}Q${x0+30} ${ty} ${x0+50} ${ty+60}`,stroke:'#fff3b0','stroke-width':9,fill:'none','stroke-linecap':'round',filter:'url(#glow)'},g),L=p.getTotalLength();
+      p.setAttribute('stroke-dasharray',L);p.setAttribute('stroke-dashoffset',L);later(()=>tween(160,t=>p.setAttribute('stroke-dashoffset',(L*(1-t)).toFixed(1))).then(()=>tween(700,t=>p.setAttribute('opacity',(1-t).toFixed(2)))),i*70)}
+    burst('Top',30,tx,ty,{fill:'#ff8a2a',r:5,v:230,grav:100,life:900,grow:.3});fade(this._h,400)}
+};
+
+/* --- 스카이 페가수스 (오리지널) --- */
+const HORSE='M-62 0C-62-24-34-34-2-32C26-30 44-36 56-52L72-84C78-92 92-92 100-84L112-74C114-70 110-66 104-68L94-66C88-64 84-60 80-56C74-44 72-32 68-18C66-6 62 2 58 8L76 30C78 34 74 38 70 34L48 12C30 16 0 16-30 12L-36 40C-38 44-44 44-44 40L-46 8C-56 6-62 4-66 0C-82 4-98 18-104 38C-92 16-82-2-62 0Z';
+const WING='M-6-30C-34-80-20-128 34-154C24-136 26-126 20-114C34-124 44-124 50-118C38-106 34-96 28-88C42-94 50-92 56-88C42-72 30-62 22-56C34-58 42-56 46-52C30-40 14-32-6-30Z';
+FX.pegasus={
+  async charge(){const sky=LY('Sky');this._pil=mk('path',{d:'M340-20H460L440 520H360Z',fill:'url(#pegPillar)',opacity:0},sky);
+    const g=mk('g',{},sky);this._g=g;mk('ellipse',{cx:10,cy:-50,rx:170,ry:120,fill:'url(#gPeg)',opacity:.8},g);
+    this._w2=mk('path',{d:WING,fill:'url(#pegWing)',opacity:.7,stroke:'#e9fbff','stroke-width':2},g);
+    mk('path',{d:HORSE,fill:'url(#pegBody)',stroke:'#ffffff','stroke-width':2.5,'stroke-linejoin':'round',filter:'url(#glow)'},g);
+    mk('path',{d:'M74-86L72-102L82-90Z',fill:'#e9fbff'},g);mk('circle',{cx:92,cy:-80,r:3,fill:'#0a3a6b'},g);
+    mk('path',{d:'M60-50C48-62 52-80 66-90M54-44C40-52 40-70 52-80',stroke:'#ffffff','stroke-width':3,fill:'none','stroke-linecap':'round',opacity:.9},g);
+    mk('path',{d:'M-66 0C-84 6-96 22-104 38C-96 30-88 26-80 26',stroke:'#ffffff','stroke-width':3,fill:'none',opacity:.9},g);
+    this._w1=mk('path',{d:WING,fill:'url(#pegWing)',stroke:'#ffffff','stroke-width':2.5,filter:'url(#glow)'},g);
+    this._p=[400,-160];this._s=1.3;this._fl=1;
+    this._stop=loop(n=>{const f=Math.sin(n/(this._fl>1?70:130));this._w1.setAttribute('transform',`translate(0 -30) scale(1 ${(.72+.32*f).toFixed(3)}) translate(0 30)`);this._w2.setAttribute('transform',`translate(14 -32) scale(.9 ${(.7+.3*Math.sin(n/130+.6)).toFixed(3)}) translate(0 30)`);tf(g,this._p[0],this._p[1]+f*4,this._r||0,this._s*(this._dir||1),this._s)});
+    sfxStar();tween(500,t=>this._pil.setAttribute('opacity',(t*.9).toFixed(2)));await tween(900,t=>{this._p=[400,lerp(-160,170,easeOut(t))]});
+    sfxNeigh();sfxWings();burst('Top',16,400,170,{shape:g=>mk('ellipse',{rx:3,ry:8,fill:'#e9fbff'},g),v:140,grav:-40,life:900});await wait(450)},
+  fly(t,x,y,s){if(!this._f){this._f=1;this._fl=2;this._dir=x<this._p[0]?-1:1;this._sp=[...this._p];fade(this._pil,300);sfxWings()}
+    this._p=[lerp(this._sp[0],x,t),lerp(this._sp[1],y-40*s,t)];this._s=lerp(1.3,.4,t);this._r=lerp(0,18,t)*(this._dir);
+    if(Math.random()<.6)burst('Top',1,this._p[0]-30*this._s*this._dir,this._p[1]-30*this._s,{shape:g=>mk('ellipse',{rx:2.5,ry:7,fill:'#dff6ff'},g),v:50,grav:40,life:700})},
+  async hit(goal,tx,ty){sfxNeigh();sfxBoom();whiteFlash();ringC(tx,ty,'#9fe6ff',190,12);rays('Top',tx,ty,16,'#dff6ff',160,4);
+    burst('Top',28,tx,ty,{shape:g=>mk('ellipse',{rx:3,ry:9,fill:rnd(['#ffffff','#bfeaff','#8fd8ff'])},g),v:220,grav:60,life:1100});fade(this._g,350)}
+};
+
+/* --- 삼바 스트라이크 --- */
+function fan(g,flip){const f=mk('g',{},g),F=[],cols=['#b6ff3a','#ffe14a','#ff4fa3','#28d7ff','#ff8a1c','#b6ff3a','#ffe14a','#ff4fa3','#28d7ff'];
+  cols.forEach((c,i)=>{const e=mk('g',{},f);mk('path',{d:'M0 0C-14-40-16-90 0-130C16-90 14-40 0 0Z',fill:c,opacity:.92},e);mk('path',{d:'M0-4V-124',stroke:'#ffffff','stroke-width':1.5,opacity:.8},e);
+    mk('circle',{cx:0,cy:-112,r:5,fill:'#ffffff',opacity:.9},e);F.push(e)});
+  mk('circle',{cx:0,cy:0,r:12,fill:'url(#frameG)',stroke:'#7a520a','stroke-width':1.5},f);return {f,F}}
+FX.samba={
+  async charge(){const b=LY('Back'),sky=LY('Sky');this._fans=[fan(b),fan(b)];this._pos=[[170,470],[630,470]];
+    this._spot=[0,1,2].map(i=>mk('ellipse',{cx:400,cy:440,rx:120,ry:36,fill:['url(#limeGlow)','url(#gHandHalo)','url(#pinkGlow)'][i],opacity:.0},sky));
+    this._o=0;this._pulse=1;
+    this._stop=loop(n=>{this._fans.forEach((F,k)=>{const [x,y]=this._pos[k];F.F.forEach((e,i)=>e.setAttribute('transform',`rotate(${((i-4)*19*this._o+(k?1:-1)*Math.sin(n/140)*4).toFixed(1)})`));tf(F.f,x,y,(k?1:-1)*12,this._pulse)});
+      this._spot.forEach((e,i)=>{e.setAttribute('cx',(400+Math.sin(n/300+i*2.1)*240).toFixed(0));e.setAttribute('cy',(400+Math.cos(n/260+i)*50).toFixed(0));e.setAttribute('opacity',(.75*this._o).toFixed(2))})});
+    sfxSamba();tween(400,t=>{this._o=easeOut(t)});
+    for(let k=0;k<4;k++){const x=k%2?560:240;later(()=>{this._pulse=1.15;tween(200,t=>{this._pulse=lerp(1.15,1,t)});ringC(400,455,'#b6ff3a',70+k*14,8,420);burst('Top',14,x,330,{shape:confettiShape,v:200,grav:300,up:160,life:1000})},k*300)}
+    await tween(1300,u=>ballFire(true,400,455,1.05+.15*Math.abs(Math.sin(u*Math.PI*4))))},
+  fly(t,x,y,s){if(Math.random()<.7)burst('Top',1,x,y,{shape:g=>sparkle(g,rnd(['#b6ff3a','#ffe14a','#ff4fa3','#28d7ff'])),v:60,life:500})},
+  async hit(goal,tx,ty){sfxBoom();sfxSamba();ringC(tx,ty,'#b6ff3a',180,12);ringC(tx,ty,'#ffe14a',120,8,600);burst('Top',46,tx,ty,{shape:confettiShape,v:260,grav:260,up:60,life:1300});
+    this._fans.forEach(F=>fade(F.f,600))}
+};
+
+/* --- 크림슨 썬더 (오리지널, 손 없음) --- */
+FX.crimson={
+  async charge(){const sky=LY('Sky');this._red=mk('rect',{width:800,height:520,fill:'#3a0006',opacity:0},sky);tween(400,t=>this._red.setAttribute('opacity',(t*.5).toFixed(2)));
+    const g=LY('Top');sfxThunder();for(let i=0;i<5;i++)later(()=>{const x=rr(200,600),p1=mk('path',{d:jag(x,-10,x+rr(-40,40),330,9,16),stroke:'#ff2a3a','stroke-width':7,fill:'none',filter:'url(#glow)'},g),p2=mk('path',{d:p1.getAttribute('d'),stroke:'#fff0f0','stroke-width':2,fill:'none'},g);
+      tween(220,t=>{p1.setAttribute('opacity',(1-t).toFixed(2));p2.setAttribute('opacity',(1-t).toFixed(2))}).then(()=>{p1.remove();p2.remove()});if(i===2)sfxThunder()},i*170);await wait(400)},
+  raise(zone){const [x,w]=zoneOf(zone),g=mk('g',{},LY('Goal')),n=zone?3:6,B=[];this._g=g;this._z=[x,w];
+    mk('rect',{x:x-6,y:196,width:w+12,height:140,fill:'url(#gCrimson)',opacity:.7},g);
+    for(let i=0;i<=n;i++){const bx=x+w*i/n;B.push([bx,192,bx,334,8])}
+    [236,286].forEach(y=>B.push([x-8,y,x+w+8,y+rr(-4,4),10]));
+    const P=B.map(()=>[mk('path',{stroke:'#ff1f35','stroke-width':8,fill:'none',filter:'url(#glow)'},g),mk('path',{stroke:'#ffe6e6','stroke-width':2.2,fill:'none'},g)]);
+    this._stop2=loop(()=>B.forEach((b,i)=>{const d=jag(b[0],b[1],b[2],b[3],b[4],7);P[i][0].setAttribute('d',d);P[i][1].setAttribute('d',d)}));
+    sfxThunder();g.style.opacity=0;return tween(220,t=>{g.style.opacity=t})},
+  async hit(tx,ty){sfxThunder();sfxBoom();ringC(tx,ty,'#ff2a3a',190,12);rays('Top',tx,ty,12,'#ff6a6a',150,4);burst('Top',26,tx,ty,{fill:'#ff4a4a',r:3,v:260,life:700});
+    const g=LY('Top');for(let i=0;i<4;i++){const a=rr(0,Math.PI*2),p=mk('path',{d:jag(tx,ty,tx+Math.cos(a)*120,ty+Math.sin(a)*80,6,10),stroke:'#ff3a4a','stroke-width':4,fill:'none',filter:'url(#glow)'},g);tween(300,t=>p.setAttribute('opacity',(1-t).toFixed(2))).then(()=>p.remove())}}
+};
+
+/* --- 블랙홀 네트 --- */
+FX.hole={
+  async charge(){sfxHole();const g=LY('Goal');for(let i=0;i<3;i++)later(()=>{const e=mk('ellipse',{cx:400,cy:268,rx:200,ry:110,fill:'none',stroke:'#b27bff','stroke-width':3},g);tween(500,t=>{e.setAttribute('rx',(200*(1-t)).toFixed(1));e.setAttribute('ry',(110*(1-t)).toFixed(1));e.setAttribute('opacity',(1-t).toFixed(2))}).then(()=>e.remove())},i*250);await wait(500)},
+  raise(zone){const [x,w]=zoneOf(zone),cx=x+w/2,cy=266,sc=zone?.62:1,g=mk('g',{},LY('Goal'));this._g=g;this._c=[cx,cy];
+    mk('ellipse',{cx:0,cy:0,rx:190,ry:120,fill:'url(#gVoid)',opacity:.7},g);
+    const arms=[];for(let k=0;k<6;k++){let d='';for(let i=0;i<=24;i++){const u=i/24,r=lerp(170,30,u),a=k/6*Math.PI*2+u*4.2;d+=(i?'L':'M')+(Math.cos(a)*r).toFixed(1)+' '+(Math.sin(a)*r*.62).toFixed(1)}arms.push(mk('path',{d,stroke:k%2?'#d6b3ff':'#ff9a3a','stroke-width':2.2,fill:'none',opacity:.75},g))}
+    const armG=mk('g',{},g);arms.forEach(a=>armG.appendChild(a));
+    const disks=[[130,'#ffb14a',5,'14 8'],[100,'#ff6aa8',4,'8 10'],[74,'#d6b3ff',3,'20 6']].map(([r,c,sw,da])=>mk('ellipse',{cx:0,cy:0,rx:r,ry:r*.3,fill:'none',stroke:c,'stroke-width':sw,'stroke-dasharray':da,filter:'url(#glow)'},g));
+    mk('circle',{cx:0,cy:0,r:40,fill:'#000000'},g);mk('circle',{cx:0,cy:0,r:42,fill:'none',stroke:'#ffe9ff','stroke-width':2.5,filter:'url(#glow)'},g);
+    const front=mk('path',{d:'M-130 0A130 39 0 0 0 130 0',stroke:'#ffd27a','stroke-width':5,fill:'none',filter:'url(#glow)'},g);
+    const P=[];for(let i=0;i<46;i++)P.push({e:mk('circle',{r:rr(1.2,2.8),fill:rnd(['#ffffff','#ffd27a','#d6b3ff'])},g),r:rr(40,190),a:rr(0,7)});
+    let rot=0;this._stop2=loop(()=>{rot+=1.6;armG.setAttribute('transform',`rotate(${rot.toFixed(1)})`);disks.forEach((d,i)=>d.setAttribute('stroke-dashoffset',(rot*(i+1)*2).toFixed(0)));
+      P.forEach(p=>{p.r-=1.2+60/p.r;p.a+=2.4/p.r;if(p.r<42){p.r=rr(150,195);p.a=rr(0,7)}p.e.setAttribute('cx',(Math.cos(p.a)*p.r).toFixed(1));p.e.setAttribute('cy',(Math.sin(p.a)*p.r*.62).toFixed(1));p.e.setAttribute('opacity',Math.min(1,(p.r-40)/40).toFixed(2))})});
+    sfxHole();return tween(380,t=>tf(g,cx,cy,0,sc*easeOut(t)))},
+  async hit(tx,ty){sfxSuck();ringC(tx,ty,'#b27bff',120,8);return {swallow:this._c}}
+};
+
+/* --- 골든 너클 (오리지널) --- */
+function fist(g){const f=mk('g',{},g);
+  mk('ellipse',{cx:0,cy:0,rx:150,ry:120,fill:'url(#gold)',opacity:.55},f);
+  mk('path',{d:'M-78 20C-84 60-60 92-20 96H28C66 92 86 62 80 20Z',fill:'url(#knuckleG)',stroke:'#5a3c00','stroke-width':4},f);
+  [-1,1].forEach(s=>mk('path',{d:`M${s*30} -14L${s*44} 22L${s*20} 24Z`,fill:'none',stroke:'#7a520a','stroke-width':2.5},f));
+  for(let i=0;i<4;i++){const x=-76+i*38;mk('rect',{x,y:-58,width:38,height:66,rx:17,fill:'url(#knuckleG)',stroke:'#5a3c00','stroke-width':4},f);mk('path',{d:`M${x+6}-40H${x+32}`,stroke:'#fff4c2','stroke-width':3,'stroke-linecap':'round',opacity:.85},f);mk('path',{d:`M${x+8}-14H${x+30}`,stroke:'#7a520a','stroke-width':2.5},f);mk('circle',{cx:x+19,cy:-48,r:4,fill:'#ff3a3a',stroke:'#5a0000','stroke-width':1},f)}
+  mk('path',{d:'M-84 6C-96 30-70 46-34 44L32 38C44 36 44 22 32 20L-50 18C-62 16-72 4-84 6Z',fill:'url(#knuckleG)',stroke:'#5a3c00','stroke-width':4},f);
+  mk('path',{d:'M-84-62H84',stroke:'#fff4c2','stroke-width':0},f);
+  mk('path',{d:'M-78-56C-40-70 40-70 78-56',stroke:'#ffffff','stroke-width':3,fill:'none',opacity:.6},f);
+  return f}
+FX.knuckle={
+  async charge(){sfxCharge();const g=LY('Goal');this._sp=[];for(let i=0;i<10;i++){const a=i/10*Math.PI*2;this._sp.push(mk('line',{x1:400+Math.cos(a)*160,y1:268+Math.sin(a)*100,x2:400+Math.cos(a)*190,y2:268+Math.sin(a)*120,stroke:'#ffe066','stroke-width':4,'stroke-linecap':'round',filter:'url(#glow)'},g))}
+    await tween(700,t=>this._sp.forEach((e,i)=>{const a=i/10*Math.PI*2,r=lerp(190,60,t);e.setAttribute('x1',(400+Math.cos(a)*r).toFixed(1));e.setAttribute('y1',(268+Math.sin(a)*r*.62).toFixed(1));e.setAttribute('x2',(400+Math.cos(a)*(r+40)).toFixed(1));e.setAttribute('y2',(268+Math.sin(a)*(r+40)*.62).toFixed(1));e.setAttribute('opacity',(1-t).toFixed(2))}))},
+  raise(zone){const [x,w]=zoneOf(zone),cx=x+w/2,sc=zone?.5:.82;this._f=fist(LY('Goal'));this._c=[cx,262,sc];sfxCharge();
+    return tween(300,t=>tf(this._f,cx,lerp(330,262,easeOut(t)),Math.sin(t*20)*3*(1-t),sc*easeOut(t)))},
+  async hit(tx,ty){const [cx,cy,sc]=this._c;sfxPunch();sfxBoom();shake();
+    tween(260,t=>{const k=t<.35?lerp(1,1.45,t/.35):lerp(1.45,1.12,(t-.35)/.65);tf(this._f,lerp(cx,tx,.4*Math.min(1,t*3)),cy+8*Math.sin(t*Math.PI),0,sc*k)});
+    ringC(tx,ty,'#ffe066',200,14);ringC(tx,ty,'#ffffff',120,8,380);rays('Top',tx,ty,16,'#fff3a6',170,5);burst('Top',20,tx,ty,{shape:g=>sparkle(g,'#fff3a6'),v:220,life:800});return {mirror:true}}
+};
+
+/* --- 아이기스의 방패 --- */
+FX.aegis={
+  async charge(){sfxHex();const g=LY('Goal');this._halo=mk('ellipse',{cx:400,cy:266,rx:220,ry:120,fill:'url(#gAegisHalo)',opacity:0},g);await tween(500,t=>this._halo.setAttribute('opacity',(t*.9).toFixed(2)))},
+  raise(zone){const [x,w]=zoneOf(zone),X0=x-10,X1=x+w+10,Y0=196,Y1=338,r=zone?19:25,g=mk('g',{},LY('Goal'));this._g=g;
+    const T=[],dx=r*1.75,dy=r*1.42;let row=0;
+    for(let y=Y0+r*.6;y<Y1+r*.3;y+=dy,row++)for(let cx=X0+(row%2?dx/2:0);cx<X1+dx*.4;cx+=dx){
+      let d='';const rx=r*rr(1,1.2),ry=r*rr(.82,.98);for(let k=0;k<6;k++){const a=(k*60+30+rr(-9,9))*Math.PI/180,q=rr(.86,1.04);d+=(k?'L':'M')+(Math.cos(a)*rx*q).toFixed(1)+' '+(Math.sin(a)*ry*q).toFixed(1)}
+      const e=mk('g',{},g),body=mk('path',{d:d+'Z',fill:row%2?'url(#aegisA)':'url(#aegisB)',stroke:'#ffd2f6','stroke-width':2,'stroke-linejoin':'round'},e);
+      mk('path',{d:`M${(-rx*.5).toFixed(1)} ${(-ry*.35).toFixed(1)}L${(rx*.1).toFixed(1)} ${(-ry*.62).toFixed(1)}`,stroke:'#ffffff','stroke-width':2,'stroke-linecap':'round',opacity:.75},e);
+      const a=rr(0,Math.PI*2),dd=rr(260,420);T.push({e,body,x:cx,y,sx:cx+Math.cos(a)*dd,sy:y+Math.sin(a)*dd*.6,sr:rr(-180,180),dl:Math.hypot(cx-(x+w/2),y-266)/400});tf(e,0,-999,0,0)}
+    mk('path',{d:`M${X0} ${Y0}H${X1}V${Y1}H${X0}Z`,fill:'none',stroke:'#ff8ae0','stroke-width':2,opacity:.0},g);
+    this._T=T;g.setAttribute('filter','url(#glow)');sfxHex();
+    return tween(440,t=>T.forEach(p=>{const u=Math.max(0,Math.min(1,(t-p.dl*.4)/.6)),e=easeOut(u);tf(p.e,lerp(p.sx,p.x,e),lerp(p.sy,p.y,e),p.sr*(1-e),lerp(.3,.94,e));p.e.setAttribute('opacity',Math.min(1,u*2).toFixed(2))}))},
+  async hit(tx,ty){sfxHex();sfxShield();ringC(tx,ty,'#ff8ae0',180,10);burst('Top',22,tx,ty,{shape:g=>mk('path',{d:'M0-6L5-3L5 3L0 6L-5 3L-5-3Z',fill:rnd(['#c48aff','#ff8ae0','#ffffff'])},g),v:200,life:850});
+    const T=this._T;tween(700,t=>T.forEach(p=>{const d=Math.hypot(p.x-tx,p.y-ty),w=Math.max(0,1-Math.abs(d-t*360)/50);p.body.setAttribute('stroke',w>.2?'#ffffff':'#ffd2f6');p.body.setAttribute('stroke-width',(2+w*3).toFixed(1));tf(p.e,p.x,p.y,0,.94+w*.08)}));
+    let best=T[0],bd=1e9;T.forEach(p=>{const d=Math.hypot(p.x-tx,p.y-ty);if(d<bd){bd=d;best=p}});mk('path',{d:'M0 0L-8-10L-4-16M0 0L10-6L14-12M0 0L4 12',stroke:'#ffffff','stroke-width':2,fill:'none'},best.e)}
+};
+
+function fxReset(){fxNewReset();drShow(false);torOff();wallOff();psOff();$('#fxWhite').style.opacity=0;['#gkAura','#kkAura'].forEach(s=>$(s).classList.remove('on'));$('#fxDark').style.opacity=0;shieldShow(null,false);trailOff();ballFire(false);$('#fxRing').style.opacity=0;$('#fxBolts').innerHTML='';$('#spcap').className='spcap';$('.stage').classList.remove('shake')}
+function shake(){const s=$('.stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+const DR={H:[],c:[],N:38};
+function drInit(){if(DR.c.length)return;const g=$('#dBody');for(let i=0;i<DR.N;i++)DR.c.push(mk('circle',{r:0,fill:'url(#dscale)',stroke:'#d6fbff','stroke-width':1.4,'stroke-opacity':.7},g))}
+function pscale(y){return y<=250?1:y>=300?Math.max(.45,1.1-(455-y)/310*.6):1}
+function bodyPts(H,n,sp){const out=[];let i=H.length-1;if(i<0)return out;let cx=H[i][0],cy=H[i][1];out.push([cx,cy]);let need=sp;
+  while(i>0&&out.length<n){const nx=H[i-1][0],ny=H[i-1][1],d=Math.hypot(nx-cx,ny-cy);if(d<1e-6){i--;continue}
+    if(d>=need){const t=need/d;cx+=(nx-cx)*t;cy+=(ny-cy)*t;out.push([cx,cy]);need=sp}else{need-=d;cx=nx;cy=ny;i--}}return out}
+function drPush(x,y,hs=1){drInit();DR.H.push([x,y]);if(DR.H.length>900)DR.H.splice(0,300);const P=bodyPts(DR.H,DR.N,11*hs);
+  for(let j=0;j<DR.N;j++){const e=DR.c[DR.N-1-j],p=P[j];if(!p){e.setAttribute('r',0);continue}const r=(20-15*(j/DR.N))*hs*(.85+.15*Math.sin(j*.9));e.setAttribute('cx',p[0].toFixed(1));e.setAttribute('cy',p[1].toFixed(1));e.setAttribute('r',Math.max(0,r).toFixed(1))}
+  const a=P[Math.min(2,P.length-1)]||[x-1,y],ang=Math.atan2(y-a[1],x-a[0])*180/Math.PI,flip=Math.cos(ang*Math.PI/180)<0?-1:1;
+  $('#dHead').setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${(hs*.95).toFixed(3)} ${(hs*.95*flip).toFixed(3)})`)}
+function drShow(on){$('#dragon').style.opacity=on?1:0;if(!on){DR.H=[];DR.c.forEach(e=>e.setAttribute('r',0))}}
+async function playDuel(kv,gv,goal,kTeam,kSp,gSp,kMv,gMv){
+  kMv=kSp?(SHOTS.includes(kMv)?kMv:'dragon'):null;gMv=gSp?(SAVES.includes(gMv)?gMv:'gold'):null;
+  const [tx,ty]=BT[kv],g0=GKP.N,g1=GKP[gv];
+  if(kMv){trailFill(AURA[kMv]);$('#fxBA').setAttribute('fill',AURA[kMv]);$('#kkAura').setAttribute('fill',AURA[kMv])}
+  if(gMv)$('#gkAura').setAttribute('fill',AURA[gMv]);
+  if(kSp||gSp){$('#fxDark').style.opacity=.6;duck(true);
+    if(kMv){$('#kkAura').classList.add('on');caption(MV[kMv][2],`${TN[kTeam]} ${nm(M.kp)}`,`${MV[kMv][0]} ${MV[kMv][1]}!`);
+      if(kMv==='dragon'){sfxCharge();later(sfxRoar,350);drShow(true);DR.H=[[322,470]];
+        await tween(1350,u=>{const x=322+170*Math.sin(u*Math.PI*2.6)*(1-.3*u),y=470-380*u;drPush(x,y,lerp(.6,1.15,u))},easeOut)}
+      else if(kMv==='fire'){sfxCharge();sfxFlame();await tween(1350,u=>{setT('#kk',322,486-110*easeOut(u),Math.sin(u*Math.PI*6)*4,KS);torDraw(322,494,u,Math.min(1,u*3));ballFire(true,400,455,.9+.15*Math.sin(u*30))})}
+      else if(kMv==='thunder'){sfxThunder();bolts(1300,400,448);await tween(1350,u=>{ballFire(true,400+(Math.random()-.5)*5,455,1+.2*Math.abs(Math.sin(u*40)))});later(sfxThunder,0)}
+      else await FX[kMv].charge(tx,ty)}
+    if(gMv){$('#gkAura').classList.add('on');caption(MV[gMv][2],`${TN[other(kTeam)]} ${nm(M.gp)}`,`${MV[gMv][0]} ${MV[gMv][1]}!`);
+      if(gMv==='gold'){sfxThunder();bolts(1300)}else if(gMv==='wall'){sfxRumble();dust(250,300,330)}else if(gMv==='shield')sfxHum();else FX[gMv].charge();
+      await wait(1250)}
+    $('#spcap').className='spcap';$('#fxDark').style.opacity=.38}
+  let dx0,dy0;if(kMv==='dragon'){const L=DR.H[DR.H.length-1];dx0=L[0];dy0=L[1]}
+  const ky0=kMv==='fire'?376:486;
+  await tween(420,t=>{setT('#kk',lerp(322,366,t),lerp(ky0,474,t)-(kMv==='fire'?0:Math.abs(Math.sin(t*Math.PI*2))*5),0,KS);
+    if(kMv==='dragon'){const c1=[600,150],x=(1-t)**2*dx0+2*(1-t)*t*c1[0]+t*t*392,y=(1-t)**2*dy0+2*(1-t)*t*c1[1]+t*t*448;drPush(x,y,lerp(1.15,1,t))}
+    if(kMv==='fire')torDraw(lerp(322,380,t),494,1+t*.4,1-t);if(FX[kMv]&&FX[kMv].run)FX[kMv].run(t)},easeIO);
+  if(kMv==='fire')torOff();
+  await tween(110,t=>$('#kleg').setAttribute('transform',`rotate(${lerp(0,26,t)} 12 -60)`));
+  tween(140,t=>$('#kleg').setAttribute('transform',`rotate(${lerp(26,-34,t)} 12 -60)`));
+  if(kMv){sfxBoom();ring(400,455,RC[kMv],90);if(FX[kMv]&&FX[kMv].kick)FX[kMv].kick()}
+  if(gMv){const z=kSp?gv:null;if(gMv==='gold')shieldShow(z,true);else if(gMv==='wall'){wallUp(z);sfxRumble()}else if(gMv==='shield')psUp(z);else FX[gMv].raise(z)}
+  later(()=>{armsUp(true);tween(380,t=>setT('#gk',lerp(g0[0],g1[0],t),lerp(g0[1],g1[1],t)-Math.sin(t*Math.PI)*(gv==='C'?26:16),lerp(g0[2],g1[2],t),GS),easeOut)},70);
+  const cx=(400+tx)/2,cy=kSp?330:(gv===kv?300:292);
+  const FK=kMv&&FX[kMv],FG=gMv&&FX[gMv];
+  await tween(kMv==='portal'?950:kSp?400:520,t=>{let x=(1-t)**2*400+2*(1-t)*t*cx+t*t*tx,y=(1-t)**2*455+2*(1-t)*t*cy+t*t*ty,hid=false;
+    if(FK&&FK.path)[x,y,hid]=FK.path(t,tx,ty);const s=FK&&FK.path?lerp(1,.5,Math.max(0,Math.min(1,(455-y)/(455-ty)))):lerp(1,.5,t);
+    if(kMv==='thunder')x+=Math.sin(t*Math.PI*5)*24*(1-t);
+    $('#ball').style.opacity=hid?0:1;placeBall(x,y,s,t*(kSp?1400:540));if(kSp){if(!hid){trail(x,y,s);ballFire(true,x,y,s)}else ballFire(false);if(kMv==='dragon')drPush(x,y,pscale(y));if(FK&&FK.fly)FK.fly(t,x,y,s)}},kSp?(x=>x):easeOut);
+  $('#ball').style.opacity=1;
+  const f=$('#flash'),fadeDr=()=>{if(kMv==='dragon')tween(340,t=>{$('#dragon').style.opacity=1-t}).then(()=>drShow(false))};
+  if(goal){if(kSp){ring(tx,ty,RC[kMv],190);shake();ballFire(false);fadeDr();if(kMv==='thunder'){whiteFlash();bolts(450,tx,ty);sfxThunder()}if(kMv==='fire'){sfxBoom();ring(tx,ty,'#ffd23a',120)}if(FK&&FK.hit)FK.hit(true,tx,ty)}
+    tween(kSp?420:260,t=>{$('#netBack').setAttribute('transform',`translate(0 ${(-Math.sin(t*Math.PI)*(kSp?12:5)).toFixed(1)})`)});
+    await tween(240,t=>{const x=lerp(tx,tx+(tx-400)*.04,t),y=lerp(ty,ty+10,t);placeBall(x,y,lerp(.5,.44,t));if(kSp){trail(x,y,.44);if(kMv==='dragon')drPush(lerp(tx,tx+(tx-400)*.06,t),lerp(ty,ty+14,t),.45)}});
+    $('#crowd').classList.add('cheer');sfxGoal();f.textContent=kSp?'필살 골!!':'GOAL!';f.className='flash g on'}
+  else{fadeDr();ballFire(false);if(FK&&FK.hit)FK.hit(false,tx,ty);let hr=null;
+    if(gSp&&FG&&FG.hit){ring(tx,ty,RC[gMv],170);shake();hr=await FG.hit(tx,ty)}else if(gSp){ring(tx,ty,RC[gMv],170);shake();if(gMv==='gold'){sfxShield();bolts(500)}else if(gMv==='wall'){crack(tx,ty);sfxRumble();sfxBoom();dust(tx-40,80,ty+20)}else{sfxShield();ring(tx,ty,'#eaffb0',110)}}
+    sfxSave();f.textContent=gSp?'필살 선방!!':'SAVE!';f.className='flash on';
+    if(hr&&hr.stay)placeBall(...hr.stay);
+    else if(hr&&hr.swallow){const [hx,hy]=hr.swallow;await tween(620,t=>{const r=lerp(Math.hypot(tx-hx,ty-hy)+10,0,t),a=Math.atan2(ty-hy,tx-hx)+t*9;placeBall(hx+Math.cos(a)*r,hy+Math.sin(a)*r*.62,lerp(.5,.05,t),t*900)},easeIO);$('#ball').style.opacity=0}
+    else if(hr&&hr.mirror)await tween(520,t=>{placeBall(lerp(tx,400+(400-tx)*.6,t),lerp(ty,500,t),lerp(.5,1.6,t),-t*600);$('#ball').style.opacity=(1-t*t).toFixed(2)},easeOut);
+    else await tween(460,t=>placeBall(lerp(tx,tx*.55+400*.45,t),lerp(ty,382,t)-Math.sin(t*Math.PI)*30,lerp(.5,.78,t),540+t*300),easeOut)}
+  later(trailOff,400)}
+
+/* ===== 경기 화면: 서버가 보내는 상태를 그려요 ===== */
+let CUR={phase:null,i:-1},ANIM=false,SEL={i:-1,v:null,mv:null},DL=0,cheerPend=0,drawingNow=false;
+const Pp=pid=>G&&G.players.find(p=>p.pid===pid);
+const lab=pid=>{if(pid===PID)return '나';const p=Pp(pid);return p?p.name+(p.cpu?' 🤖':''):'?'};
+function curKick(){const s=G&&G.seq[G.i];if(!s)return null;const x=G.pairs[G.rnds[s.ri].pi];return {s,x,k:s.k,g:other(s.k),kp:x[s.k],gp:x[other(s.k)]}}
+function roleOf(pid){const c=curKick();if(!c)return null;return pid===c.kp?'k':pid===c.gp?'g':null}
+function hasSp(pid,kind){const p=Pp(pid);return !!(p&&(G.sp[p.team][kind]||(G.item[pid]&&G.item[pid][kind])))}
+const myPi=()=>G.pairs.findIndex(x=>x.R===PID||x.B===PID);
+function future(pid){const cr=G.seq[G.i]?G.seq[G.i].ri:0;for(let j=G.phase==='warm'||G.phase==='order'?0:cr+1;j<G.rnds.length;j++){const x=G.pairs[G.rnds[j].pi];if(x.R===pid||x.B===pid)return true}return false}
+function untilMe(){const c=curKick();if(!c)return -1;const pi=myPi();for(let j=c.s.ri;j<G.rnds.length;j++)if(G.rnds[j].pi===pi)return j-c.s.ri;return -1}
+const rlab=ri=>{const r=G.rnds[ri];return r.death?`데스매치 ${r.dn}라운드`:`${ri+1}라운드`};
+
+function onM(s){G=s;DL=Date.now()+s.left;
+  if(curView!=='match')show('match');
+  if(s.phase!==CUR.phase||s.i!==CUR.i){CUR={phase:s.phase,i:s.i};
+    if(s.phase==='order')showOrder();else if(s.phase==='warm')showWarm();else if(s.phase==='intro')showIntro();else if(s.phase==='choose')startChoose();else if(s.phase==='death')showDeath()}
+  if(s.phase==='choose')drawCtl();
+  cheerVis();
+  if(!ANIM){drawPairs();$('#scNum').textContent=`${G.tot.R} : ${G.tot.B}`;drawGauge()}}
+
+function showWarm(){clearTimers();$('#ov').classList.remove('on');
+  $('#phase').className='phase warmup';$('#phT').textContent='📣 응원 타임!';$('#phD').textContent='모두 응원 게이지를 채워서 응원 뽑기를 할 수 있어요. 1라운드 친구들도 지금 뽑아 두세요!';
+  $('#prompt').textContent='📣 응원 타임! 응원하기를 마구 눌러 게이지를 채워요';$('#ctl').className='ctl';$('#ctl').innerHTML='';$('#hint').hidden=true;$('#done').textContent='';$('#pcd').textContent='';
+  const c=$('#warmCap');c.classList.remove('on');void c.offsetWidth;c.classList.add('on');sfxReady()}
+setInterval(()=>{if(!G||G.phase!=='warm')return;const ms=Math.max(0,DL-Date.now()),s=Math.ceil(ms/1000);$('#cd').textContent=s;$('#pcd').textContent=s+'초';$('#tbar').style.width=(ms/150)+'%'},200);
+function showOrder(){const me=Pp(PID),pi=myPi();clearTimers();
+  if(me&&pi>=0){const opp=G.pairs[pi][other(me.team)],o=Pp(opp),myTurn=G.rnds.findIndex(r=>r.pi===pi)+1,cpuN=G.players.filter(p=>p.cpu).length;
+    $('#ovMe').textContent='나';$('#ovMe').style.background=`var(--${me.team==='R'?'red':'blue'})`;
+    $('#ovOpp').textContent=lab(opp);$('#ovOpp').style.background=`var(--${o.team==='R'?'red':'blue'})`;
+    $('#ovDesc').textContent=`모두 ${G.rnds.length}라운드! 라운드마다 한 쌍씩 1:1 승부차기를 해요. 내 차례는 ${myTurn}라운드예요. 키커 한 번, 골키퍼 한 번씩 맡고, 넣은 골은 팀 점수로 모여요!${cpuN?` 인원이 모자란 팀에는 컴퓨터 ${cpuN}명이 들어갔어요.`:''}`;
+    $('#ov').classList.add('on');later(()=>$('#ov').classList.remove('on'),Math.max(500,G.left-200))}
+  $('#phT').textContent='대결 순서 발표';$('#phD').textContent='곧 시작해요!';$('#phase').className='phase';
+  $('#prompt').textContent='곧 1라운드가 시작돼요';$('#ctl').className='ctl';$('#ctl').innerHTML='';$('#hint').hidden=true;$('#cd').textContent='';$('#pcd').textContent='';$('#done').textContent='';
+  $('#res').innerHTML='<span class="mut">결과가 여기에 나와요</span>';
+  const s0=G.seq[0],x0=G.pairs[G.rnds[s0.ri].pi];resetScene(Pp(x0[s0.k]),Pp(x0[other(s0.k)]),null)}
+
+function showIntro(){const c=curKick();if(!c)return;const x=c.x,v=$('#vsi'),dm=G.rnds[c.s.ri].death,mine=G.rnds[c.s.ri].pi===myPi();
+  $('#ov').classList.remove('on');$('#dm').className='dm';
+  resetScene(Pp(c.kp),Pp(c.gp),roleOf(PID));
+  $('#vsRd').textContent=rlab(c.s.ri);
+  $('#vsRn').innerHTML=`<small>레드</small>${esc(lab(x.R))}`;$('#vsRno').textContent=Pp(x.R).num;
+  $('#vsBn').innerHTML=`<small>블루</small>${esc(lab(x.B))}`;$('#vsBno').textContent=Pp(x.B).num;
+  $('#vsMine').hidden=!mine;
+  $('#phase').className='phase';$('#phT').textContent=rlab(c.s.ri);$('#phD').textContent=dm?'이 라운드에서 승부가 나면 바로 끝나요!':'곧 시작해요!';$('#cd').textContent='';$('#pcd').textContent='';$('#tbar').style.width='100%';$('#done').textContent='';
+  $('#prompt').textContent=mine?'⭐ 이번 라운드는 내 차례예요!':'📣 응원하면서 기다려요!';$('#ctl').className='ctl';$('#ctl').innerHTML='';$('#hint').hidden=true;
+  $('#res').innerHTML=`<b>${rlab(c.s.ri)}</b><span class="mut">${esc(lab(x.R))} vs ${esc(lab(x.B))}</span>`;
+  duck(true);const d=dm?' death':'';v.className='vsi'+d;void v.offsetWidth;v.className='vsi on hit'+d;sfxVs();
+  later(()=>v.classList.add('out'),2300);later(()=>{v.className='vsi'},2650)}
+
+function startChoose(){const c=curKick();if(!c)return;const role=roleOf(PID);ANIM=false;
+  $('#vsi').className='vsi';$('#dm').className='dm';$('#ov').classList.remove('on');
+  M={k:c.k,g:c.g,kp:Pp(c.kp),gp:Pp(c.gp)};
+  resetScene(M.kp,M.gp,role);duck(false);
+  SEL={i:G.i,v:null,mv:null};drawCtl.k=null;
+  const r=G.rnds[c.s.ri];
+  $('#phase').className='phase '+c.k;
+  $('#phT').textContent=`${rlab(c.s.ri)} · ${TN[c.k]} 킥 (${G.i%2+1}/2)`;
+  $('#phD').textContent=`${lab(c.kp)} (${TN[c.k]} 키커) vs ${lab(c.gp)} (${TN[c.g]} 골키퍼)`;
+  $('#scClk').textContent=r.death?`🔥 데스매치 ${r.dn}라운드`:`${c.s.ri+1} / ${G.base} 라운드`;
+  const kn=lab(c.kp),gn=lab(c.gp);
+  $('#res').innerHTML=role?`<b>${role==='k'?'내가 키커예요! ⚽':'내가 골키퍼예요! 🧤'}</b><span class="mut">경기장 아래에서 방향을 골라요. 15초가 지나면 무작위로 정해져요.</span>`:`<b>응원 중 📣</b><span class="mut">${esc(jo(kn,'과','와'))} ${esc(gn)}의 대결을 함께 지켜봐요.</span>`}
+
+setInterval(()=>{if(!G||ANIM||G.phase!=='choose'){return}const ms=Math.max(0,DL-Date.now()),s=Math.ceil(ms/1000);
+  $('#cd').textContent=s;$('#pcd').textContent=s;$('#pcd').classList.toggle('hot',s<=3);$('#tbar').style.width=(ms/TIME*100)+'%'},100);
+
+function drawCtl(){if(!G||G.phase!=='choose'||ANIM)return;const c=curKick();if(!c)return;const role=roleOf(PID),sel=SEL.i===G.i?SEL.v:null;
+  const key=JSON.stringify([G.i,role,sel,SEL.mv,G.picked,hasSp(c.kp,'shot'),hasSp(c.gp,'save'),untilMe()]);if(key===drawCtl.k)return;drawCtl.k=key;
+  if(role){const rdy=role==='k'?hasSp(PID,'shot'):hasSp(PID,'save'),on=!!(SEL.mv&&rdy),list=role==='k'?SHOTS:SAVES;
+    $('#prompt').textContent=on?`${MV[SEL.mv][0]} ${MV[SEL.mv][1]}! 방향을 골라요 (${role==='k'?'읽혀도 무조건 골!':'틀려도 무조건 선방!'})`:role==='k'?`⚽ ${lab(c.gp)}의 골문, 어디로 찰까요?`:`🧤 ${jo(lab(c.kp),'이','가')} 어디로 찰까요? 막을 곳을 골라요`;
+    $('#ctl').className='ctl';
+    $('#ctl').innerHTML=(rdy?`<div class="mvt">${role==='k'?'필살 슛':'필살 선방'} 사용 가능! 쓰고 싶은 기술을 고른 뒤 방향을 골라요 (다시 누르면 취소)</div><div class="mvs">${list.map(m=>`<button class="${m}${SEL.mv===m?' on':''}" data-mv="${m}" ${sel?'disabled':''}><b>${MV[m][0]}</b>${MV[m][1]}</button>`).join('')}</div>`:'')+['L','C','R'].map(d=>`<button data-v="${d}" class="${sel===d?'sel':''}" ${sel&&sel!==d?'disabled':''}>${d==='L'?'◀ ':''}${D3[d]}${d==='R'?' ▶':''}<small>${role==='k'?'슈팅':'다이빙'}</small></button>`).join('');
+    $$('#ctl button').forEach(b=>b.onclick=()=>{if(!G||G.phase!=='choose'||ANIM||SEL.v)return;
+      if(b.dataset.mv){SEL.mv=SEL.mv===b.dataset.mv?null:b.dataset.mv;drawCtl.k=null;drawCtl();return}
+      SEL.v=b.dataset.v;net().emit('m:pick',{v:SEL.v,sp:!!(SEL.mv&&rdy),mv:SEL.mv});drawCtl.k=null;drawCtl()})}
+  else{const u=untilMe(),st=ok=>ok?'✓ 선택 완료':'고르는 중…';
+    $('#prompt').textContent=u===1?'👀 다음 라운드가 내 차례예요! 준비하세요':u>1?`👀 지켜보는 중 · 내 차례까지 ${u}라운드 남았어요`:u<0?'👀 내 차례는 끝났어요. 친구들을 응원해요!':'👀 지켜보는 중';
+    $('#ctl').className='ctl watch';
+    $('#ctl').innerHTML=`<div><small>${TN[c.k]} 키커</small>${esc(lab(c.kp))}<em>${st(G.picked.k)}</em>${hasSp(c.kp,'shot')?'<em class="sp">🐉 필살 슛 준비됨</em>':''}</div><div class="vsw">VS</div><div><small>${TN[c.g]} 골키퍼</small>${esc(lab(c.gp))}<em>${st(G.picked.g)}</em>${hasSp(c.gp,'save')?'<em class="sp">⚡ 필살 선방 준비됨</em>':''}</div>`}
+  $('#done').textContent=`키커 ${G.picked.k?'✓':'…'} · 골키퍼 ${G.picked.g?'✓':'…'}`}
+
+/* 응원 · 추천 · 뽑기 */
+const GN={shot:['🐉','필살 슛'],save:['⚡','필살 선방'],miss:['💨','꽝']};
+function cheerVis(){const w=!!(G&&G.phase==='warm'),sp=!!(G&&Pp(PID)&&(w||(curKick()&&!roleOf(PID))));$('#cheer').hidden=!sp;$('#cheer').classList.toggle('warm',w);if(sp){updCheer();if(!w)updRec()}updHint()}
+function updCheer(){if(!G)return;const dn=G.drawn[PID],v=dn?100:Math.min(100,(G.cg[PID]||0)+cheerPend*2.5),full=v>=100,fu=future(PID),can=!dn&&full&&fu&&!drawingNow,it=G.item[PID];
+  $('#cgBar').style.width=v+'%';
+  $('#cgTxt').textContent=dn?(dn==='miss'?'내 뽑기: 💨 꽝':(it&&it[dn]?`내 아이템: ${GN[dn][0]} ${GN[dn][1]} (내 차례에 사용)`:`${GN[dn][0]} ${GN[dn][1]} 사용 완료`)):!fu?'내 차례가 끝나서 뽑기는 못 해요':full?'게이지 가득! 뽑을 수 있어요':`내 응원 ${Math.floor(v)}%`;
+  $('#drawBtn').hidden=!can;$('#cheerBtn').disabled=full&&!dn&&fu;
+  $('#cheerBtn small').textContent=dn||!fu?'뽑기는 못 하지만 계속 응원해요!':'마구 눌러서 내 게이지를 채워요 (뽑기는 한 사람당 한 번)'}
+function updRec(){if(!G||$('#cheer').hidden)return;const c=curKick();if(!c)return;const me=Pp(PID),t=me.team,tg=t===c.k?c.kp:c.gp,mine=G.recBy[PID],on=G.phase==='choose'&&!ANIM;
+  $('#recT').textContent=`🧭 우리 ${t===c.k?'키커':'골키퍼'} ${lab(tg)}에게 ${t===c.k?'찰 곳':'막을 곳'} 추천하기`;
+  $$('#rbtns button').forEach(b=>{const d=b.dataset.r;b.classList.toggle('sel',mine===d);b.disabled=!on;b.querySelector('small').textContent=`추천 ${G.rec[t][d]}명`})}
+function updHint(){const e=$('#hint');if(!G||G.phase!=='choose'||ANIM||!roleOf(PID)){e.hidden=true;return}
+  const t=Pp(PID).team,r=G.rec[t],tot=r.L+r.C+r.R,mx=Math.max(r.L,r.C,r.R);e.hidden=false;
+  e.innerHTML=`<div class="hc">📣 우리 팀 친구들 응원 <b>${G.cnt[t]}</b>번!</div><div class="hrow"><div>🧭 친구들 추천</div>${['L','C','R'].map(d=>`<span class="${tot&&r[d]===mx?'top':''}"><i style="width:${tot?Math.round(r[d]/tot*100):0}%"></i><em>${D3[d]} ${r[d]}명</em></span>`).join('')}</div>`}
+let tapAt=0;
+$('#cheerBtn').onclick=e=>{if(!G||(G.phase!=='warm'&&roleOf(PID)))return;const now=performance.now();if(now-tapAt<100)return;tapAt=now;cheerPend++;sfxClap();updCheer();
+  const p=document.createElement('span');p.className='pop';p.textContent=rnd(['📣','👏','🎉','⚽','💪']);const r=$('#cheer').getBoundingClientRect();p.style.left=(e.clientX-r.left-12||40)+'px';p.style.top=(e.clientY-r.top-20||0)+'px';$('#cheer').appendChild(p);setTimeout(()=>p.remove(),700)};
+setInterval(()=>{if(cheerPend&&sock&&G){const n=Math.min(cheerPend,6);cheerPend-=n;sock.emit('m:cheer',{n})}},300);
+$('#drawBtn').onclick=()=>{if(!G||drawingNow)return;drawingNow=true;updCheer();const pend=cheerPend;if(pend){cheerPend=0;net().emit('m:cheer',{n:pend})}setTimeout(()=>net().emit('m:draw'),pend?350:0);setTimeout(()=>{drawingNow=false;if(G)updCheer()},4000)};
+$$('#rbtns button').forEach(b=>b.onclick=()=>{if(!G||roleOf(PID))return;net().emit('m:rec',{d:b.dataset.r})});
+function toast(msg){const e=$('#toast');e.textContent=msg;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+async function onDraw(d){if(d.pid!==PID){toast(`📣 ${TN[d.team]} ${d.name}의 응원 뽑기 → ${GN[d.res][0]} ${d.res==='miss'?'꽝!':GN[d.res][1]+' 당첨! (자기 차례에 사용)'}`);if(d.res!=='miss')sfxReady();return}
+  const res=d.res,pool=['shot','miss','save'],g=$('#gacha'),cs=$('#gcards');cs.innerHTML=pool.map(x=>`<div data-k="${x}"><b>${GN[x][0]}</b>${GN[x][1]}</div>`).join('');$('#gres').textContent='';g.classList.add('on');
+  const cards=[...cs.children],end=pool.indexOf(res);let idx=0,steps=pool.length*4+end;
+  for(let s=0;s<=steps;s++){cards.forEach((c,i)=>c.classList.toggle('hi',i===idx));sfxBlip(500+idx*120);await new Promise(r=>setTimeout(r,70+s*s*1.6));if(s<steps)idx=(idx+1)%pool.length}
+  $('#gres').textContent=res==='miss'?'💨 꽝! 다음 경기에서 다시 도전해요':`${GN[res][0]} ${GN[res][1]} 당첨! 내 차례에 쓸 수 있어요`;res==='miss'?sfxBoing():sfxReady();
+  await new Promise(r=>setTimeout(r,1700));g.classList.remove('on');drawingNow=false;if(G){updCheer();drawGauge()}}
+
+function drawGauge(){if(!G)return;['R','B'].forEach(t=>{const s=G.sp[t],dots=n=>'●'.repeat(n)+'○'.repeat(2-n),hum=G.players.filter(p=>p.team===t&&!p.cpu);
+  $('#ga'+t).innerHTML=`<span class="${s.shot?'rdy':''}">🐉 ${s.shot?'필살 슛 준비!':dots(s.a)}</span><span class="${s.save?'rdy':''}">🧤 ${s.save?'필살 선방 준비!':dots(s.d)}</span><span>📣 뽑기 ${hum.filter(p=>G.drawn[p.pid]).length}/${hum.length}명</span>`})}
+function drawPairs(){if(!G)return;const ic=v=>v===null?'':v?'⚽':'✕',c=curKick(),cur=c?c.s.ri:-1,pi=myPi();
+  $('#pairs').innerHTML=G.rnds.map((r,i)=>{const x=G.pairs[r.pi],done=r.res.R!==null||r.res.B!==null;
+    return`${i===G.base?'<li class="sep">🔥 데스매치</li>':''}<li class="${r.pi===pi?'me ':''}${i===cur?'now':''}"><span class="pn R"><em>${r.death?'D'+r.dn:(i+1)+'R'}</em> ${esc(lab(x.R))} <i>${ic(r.res.R)}</i></span><b>${done?(r.res.R?1:0)+' : '+(r.res.B?1:0):'-'}</b><span class="pn B"><i>${ic(r.res.B)}</i> ${esc(lab(x.B))}</span></li>`}).join('');
+  const now=$('#pairs .now');if(now){const ul=$('#pairs');ul.scrollTop=now.offsetTop-ul.offsetTop-ul.clientHeight/2+now.clientHeight/2}}
+
+function showDeath(){const d=$('#dm');$('#vsi').className='vsi';
+  $('#dmT').textContent=G.cycles>1?'아직도 동점!':`${G.tot.R} : ${G.tot.B} 동점!`;
+  $('#dmD').textContent=G.cycles>1?'한 바퀴를 더 돌아요. 먼저 승부가 나는 라운드에서 끝나요!':'1라운드 짝부터 다시 한 라운드씩! 한 라운드에서 한 팀만 골을 넣으면 그 팀이 바로 이겨요.';
+  $('#phase').className='phase';$('#phT').textContent='데스매치 돌입';$('#phD').textContent='';$('#prompt').textContent='🔥 데스매치가 시작돼요';$('#ctl').innerHTML='';$('#hint').hidden=true;
+  duck(true);d.className='dm';void d.offsetWidth;d.className='dm on';sfxVs();later(()=>sfxVs(),450);later(()=>{d.className='dm'},4100)}
+
+async function onKick(k){if(!G)return;ANIM=true;const role=k.kp===PID?'k':k.gp===PID?'g':null;
+  M={k:k.k,g:other(k.k),kp:Pp(k.kp),gp:Pp(k.gp)};const kn=lab(k.kp),gn=lab(k.gp);
+  drawCtl.k=null;$$('#ctl button').forEach(b=>b.disabled=true);$('#hint').hidden=true;
+  $('#cd').textContent='';$('#pcd').textContent='';$('#tbar').style.width='0%';
+  duck(true);$('#res').innerHTML='<b>슛!</b><span class="mut">공이 날아가요…</span>';
+  await playDuel(k.kv,k.gv,k.goal,k.k,k.kSp,k.gSp,k.kMv,k.gMv);
+  const {kv,gv,goal,kSp,gSp}=k,g=other(k.k);let title,line;
+  if(role==='k'){if(goal){title='골!!! ⚽';line=`${D3[kv]} 슈팅 성공! ${jo(gn,'은','는')} ${DTO[gv]} 몸을 날렸어요.`}else{title='막혔어요! 😮';line=`${jo(gn,'이','가')} ${D3[kv]} 슈팅을 읽었어요.`}}
+  else if(role==='g'){if(goal){title='실점… 😢';line=`${jo(kn,'은','는')} ${DTO[kv]} 찼고, 나는 ${DTO[gv]} 다이빙했어요.`}else{title='슈퍼 세이브! 🧤';line=`${kn}의 ${D3[kv]} 슈팅을 막았어요!`}}
+  else{title=goal?`${TN[k.k]} 골! ⚽`:`${TN[g]} 선방! 🧤`;line=goal?`${kn}의 ${D3[kv]} 슈팅! ${jo(gn,'은','는')} ${DTO[gv]} 몸을 날렸어요.`:`${jo(gn,'이','가')} ${kn}의 ${D3[kv]} 슈팅을 막았어요.`}
+  if(kSp&&gSp){const a=MV[k.kMv||'dragon'],z=MV[k.gMv||'gold'];title=goal?`필살 대결! ${a[1]} 승리 ${a[0]}`:`필살 대결! ${z[1]} 승리 ${z[0]}`;line=`${a[1]} vs ${z[1]}! ${kn} ${D3[kv]}, ${gn} ${D3[gv]} — ${goal?'방향이 달라 골!':'방향까지 읽어서 선방!'}`}
+  else if(kSp){const mn=MV[k.kMv||'dragon'];title=role==='g'?`${mn[1]}에 뚫렸어요… ${mn[0]}`:`${mn[0]} ${mn[1]} 성공!`;line=`${kn}의 ${mn[1]}! ${D3[kv]}${kv===gv?' — 골키퍼가 읽었지만 막을 수 없었어요':''}.`}
+  else if(gSp){const mn=MV[k.gMv||'gold'];title=role==='k'?`${mn[1]}에 막혔어요… ${mn[0]}`:`${mn[0]} ${mn[1]}!`;line=`${gn}의 ${mn[1]}! ${kv!==gv?'방향은 틀렸지만 ':''}${kn}의 ${D3[kv]} 슈팅을 막았어요.`}
+  const color=role?((role==='k')===goal?'grass':'red'):(goal?(k.k==='R'?'red':'blue'):(g==='R'?'red':'blue'));
+  const newly=(k.newly||[]).map(n=>n.kind==='shot'?`🐉 ${TN[n.t]} 필살 슛 충전 완료!`:`⚡ ${TN[n.t]} 필살 선방 충전 완료!`);
+  $('#res').innerHTML=`<b style="color:var(--${color})">${title}</b>${esc(line)}${k.auto&&k.auto[PID]?'<br><span class="small">시간 초과로 무작위로 골랐어요</span>':''}${newly.map(x=>`<br><b style="font-size:18px;color:#c98a00">${x}</b>`).join('')}`;
+  if(newly.length)later(sfxReady,300);
+  ANIM=false;if(G){$('#scNum').textContent=`${G.tot.R} : ${G.tot.B}`;drawPairs();drawGauge();cheerVis()}}
+
+function onEnd(e){clearTimers();G=null;M=null;CUR={phase:null,i:-1};ANIM=false;SRV=e.srv;keep(e.srv);
+  const me=e.players.find(p=>p.pid===PID);if(!me){if(ses.room)lobby();return}
+  const w=e.w,dd=e.lastDeath?` (데스매치 ${e.lastDeath}라운드에서 승부!)`:'';
+  $('#fin').className='final '+(w||'');$('#finScore').textContent=`레드 ${e.tot.R} : ${e.tot.B} 블루`;
+  $('#finWho').textContent=(w?(w===me.team?`🏆 ${TN[w]} 승리! 우리 팀이 이겼어요`:`${TN[w]} 승리 — 다음엔 꼭 이겨요!`):(e.dcount?'데스매치 3바퀴까지 동점! 무승부예요':'무승부! 두 팀 모두 잘했어요'))+dd;
+  const s=e.st[PID]||{g:0,k:0,s:0,f:0},pr=e.pairs.find(x=>x.R===PID||x.B===PID),opp=pr?pr[other(me.team)]:null,op=e.players.find(p=>p.pid===opp),os=(opp&&e.st[opp])||{g:0},r1=s.g>os.g?'승':s.g<os.g?'패':'무';
+  $('#myStats').innerHTML=[['득점',`${s.g}/${s.k}`],['선방',`${s.s}/${s.f}`],[`${op?jo(op.name,'과','와'):'상대와'}의 1:1`,`${s.g}:${os.g} ${r1}`],['우리 팀 득점',e.tot[me.team]]].map(([t,v])=>`<div><b>${esc(String(v))}</b>${esc(t)}</div>`).join('');
+  $('#finSaved').textContent=`기록이 ${e.srv.name} 서버(${e.srv.code})에 저장됐어요. 컴퓨터 선수 기록은 저장하지 않아요.`;
+  $('#finBoard').innerHTML=board(e.srv);show('result')}
+$('#again').onclick=()=>{if(room&&ses.room){show('locker');renderLocker()}else lobby()};
+$('#toLobby').onclick=()=>{if(sock&&ses.room)sock.emit('r:leave');lobby()};
+
+/* 새로고침해도 이어서 */
+try{const s=JSON.parse(sessionStorage.getItem('kick_ses')||'null');if(s&&s.code){Object.assign(ses,s);net();if(ses.teacher){show('tserver');$('#tsName').textContent=(mem.servers[ses.code]||{}).name||'';$('#tsCode').textContent=ses.code}else if(ses.room)show('locker');else if(ses.me)lobby()}}catch(e){}
+
+}
+</script>
+</body></html>
